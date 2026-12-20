@@ -23,7 +23,7 @@ export function strip(life:Life){
  if(!j)return ''
  const s=j.stages[r.stage],distM=dist(s,p)
  const arrow=Math.atan2(s.x-p.x-s.z+p.z,-s.x+p.x-s.z+p.z)
- const hint=s.kind==='sleep'&&here(life)?'Hold E · Stay the night':life.drops.length?'Recover the load · E':s.kind==='jump'?'E at the loom':!p.cart?'Space · Take cart':here(life)?(s.kind==='board'?'Hold E · ':'Stop · ')+Math.floor(r.stageProgress)+' s':Math.round(distM*2)+' m'
+ const hint=s.kind==='buy'?'E · Market':s.kind==='sleep'&&here(life)?'Hold E · Stay the night':life.drops.length?'Recover the load · E':s.kind==='jump'?'E at the loom':!p.cart?'Space · Take cart':here(life)?(s.kind==='board'?'Hold E · ':'Stop · ')+Math.floor(r.stageProgress)+' s':Math.round(distM*2)+' m'
  const clock=j.timeLimitS?' · '+(r.jobClockS>j.timeLimitS?'Late':Math.ceil(j.timeLimitS-r.jobClockS)+' s'):''
  return `<button data-act="job" id="strip" class="p-paper row g8"><span class="t-head teal" style="transform:rotate(${arrow}rad)">↑</span><span class="col"><span class="t-title">${stageText(j,r.stage)}</span><span class="mutp">${hint}${clock}</span>
  ${s.p.gavel?`<progress value="${r.stageProgress}" max="45"></progress>${life.bid.answer?'E · Bid now! '+life.bid.answer.toFixed(1):life.bid.away?'Return · '+(3-life.bid.away).toFixed(1)+' s':'Hold for '+Math.ceil(45-r.stageProgress)+' s'}`:''}</span></button>`

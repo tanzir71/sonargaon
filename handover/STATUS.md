@@ -21,3 +21,7 @@ Added plot signs, borders, sale and build cards, previews, survey papers, rent, 
 ## 5 · Bring witnesses and reclaim family plots at auction
 
 The ledger now offers reclamations, overnight stops, witnesses, oaths, a gavel timer and rival bids. Munshi lines appear as dismissible notices while play continues. The auction crowd stands in a ring. Next are trade, chests and the Meghna.
+
+## 6 · Trade goods, bury chests and protect land beside the Meghna
+
+All seven kinds of work are open. The market has eight goods, falling offers and stir. Chests age across stops, and the shipping landing, bank erosion and embankments use the supplied map. A sale now records its year to preserve prior ownership. There is a small market at the loom so the first spool can reach trade. Next are transport, parts and weather.

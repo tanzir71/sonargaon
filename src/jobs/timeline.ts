@@ -25,7 +25,7 @@ export function motifsAt(sites:Site[], run:History, year:number) {
 const seen = new Map();
 /** Every plot at one stop. state: wild (nobody you know), mine, disputed, river. Remembers the last answers, so call it as often as you like. Treat the result as read only. */
 export function townAt(sites:Site[], run:History, era:number):Plot[] {
-  const key = `${run.seed}|${era}|${run.deeds.map((d) => d.plot + '.' + d.era + '.' + d.paper)}|${run.causes.map((c) => c.plot + c.kind + c.era)}`, hit = seen.get(key); if (hit && hit.sites === sites) return hit.town;
+  const key = `${run.seed}|${era}|${run.deeds.map((d) => d.plot + '.' + d.era + '.' + d.paper + '.' + (d.soldAt??''))}|${run.causes.map((c) => c.plot + c.kind + c.era)}`, hit = seen.get(key); if (hit && hit.sites === sites) return hit.town;
   const town = look(sites, run, era); if (seen.size > 40) seen.delete(seen.keys().next().value); seen.set(key, { sites, town }); return town;
 }
 function look(sites:Site[], run:History, era:number):Plot[] {
@@ -36,8 +36,8 @@ function look(sites:Site[], run:History, era:number):Plot[] {
     for (const c of causes) { const d = way(sites, c.plot, s.id), C = CAUSES[c.kind]; if (d > LAND.reach) continue; add(C.pull, (d === 0 ? 1 : LAND.near * (1 - d / LAND.reach)) * (1 - Math.exp(-(year - ERAS[c.era].year) / C.tau))); }
     for (const m of motifs) { const d = way(sites, m.at, s.id); if (d <= LAND.reach) add(MOTIFS[m.key].pull, (m.plots.includes(s.id) ? 1 : 0.5) * (1 - Math.exp(-(year - m.since) / 60))); }
     const sum = PULLS.reduce((a, k) => a + P[k], 0), lead = PULLS.reduce((a, k) => (P[k] > P[a] ? k : a), 'trade'), level = sum < 0.8 ? 0 : sum < 1.9 ? 1 : sum < 3.6 ? 2 : 3;
-    const fails = (d:Deed) => Number(!!breaksAt(d) && breaksAt(d) <= year), deed = run.deeds.filter((d) => d.plot === s.id && d.era <= era).sort((a, b) => fails(a) - fails(b) || b.era - a.era)[0], safe = run.causes.some((c) => c.kind === 'bandh' && ERAS[c.era].year < RIVER_TAKES && way(sites, c.plot, s.id) <= CAUSES.bandh.holds!);
-    const river = s.bank && year >= RIVER_TAKES && !safe, broke = deed && fails(deed), mineHere = run.deeds.filter((d) => d.plot !== s.id && d.era <= era && sites[d.plot].area === s.area).length;
+    const fails = (d:Deed) => Number(!!breaksAt(d) && breaksAt(d) <= year), deed = run.deeds.filter((d) => d.plot === s.id && d.era <= era && (d.soldAt??Infinity)>era).sort((a, b) => fails(a) - fails(b) || b.era - a.era)[0], safe = run.causes.some((c) => c.kind === 'bandh' && c.era <= era && ERAS[c.era].year < RIVER_TAKES && way(sites, c.plot, s.id) <= CAUSES.bandh.holds!);
+    const river = s.bank && year >= RIVER_TAKES && !safe, broke = deed && fails(deed), mineHere = run.deeds.filter((d) => d.plot !== s.id && d.era <= era && (d.soldAt??Infinity)>era && sites[d.plot].area === s.area).length;
     const price = river ? 0 : ERAS[era].base * FIRST_PRICE[s.area] * (1 + LAND.pull * sum) * (deed ? 1 + LAND.area * Math.min(6, mineHere) * 0.5 : 1);
     return { id: s.id, use: level === 0 ? 'field' : level === 1 && lead !== 'green' ? (lead === 'craft' ? 'craft' : 'home') : lead, level, sum: +sum.toFixed(2), P, price: nice(price), state: river ? 'river' : !deed ? 'wild' : broke ? 'disputed' : 'mine', deed: deed || null, causes: causes.filter((c) => c.plot === s.id).map((c) => ({ kind: c.kind, age: year - ERAS[c.era].year })), motif: motifs.find((m) => m.plots.includes(s.id))?.key || null };
   });
@@ -47,7 +47,7 @@ export const nice = (v:number) => { if (v <= 0) return 0; const q = 10 ** Math.m
 export const rentOf = (p:Plot) => (p.state === 'mine' ? nice(p.price * LAND.rent) : 0);
 export const worthAt = (town:Plot[]) => town.reduce((a, p) => a + (p.state === 'mine' ? p.price : p.state === 'disputed' ? p.price * LAND.disputed : 0), 0);
 /** Is this plot on the market on this visit, and for how much. */
-export function askFor(run:History, era:number, p:Plot) { if (p.state !== 'wild') return 0; const k = [run.seed, 'ask', era, run.clocks[era], p.id]; return rnd(...k) < LAND.forSale ? nice(p.price * (LAND.askLo + (LAND.askHi - LAND.askLo) * rnd(...k, 2)) * (1 + LAND.greed * run.deeds.length)) : 0; }
+export function askFor(run:History, era:number, p:Plot) { if (p.state !== 'wild') return 0; const k = [run.seed, 'ask', era, run.clocks[era], p.id]; return rnd(...k) < LAND.forSale ? nice(p.price * (LAND.askLo + (LAND.askHi - LAND.askLo) * rnd(...k, 2)) * (1 + LAND.greed * run.deeds.filter(d=>d.era<=era&&(d.soldAt??Infinity)>era).length)) : 0; }
 /** What one change did, for the cards of the ride forward. Compares two towns at the same stop, biggest first. */
 export function ripple(before:Plot[], after:Plot[]) { return after.map((b, i) => ({ id: b.id, from: before[i], to: b, gain: b.price - before[i].price })).filter((r) => r.gain || r.from.use !== r.to.use || r.from.level !== r.to.level || r.from.state !== r.to.state).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)); }
 /** The same seed with nothing done to it: the town that would have been. */

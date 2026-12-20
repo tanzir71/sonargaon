@@ -14,7 +14,11 @@ export function work(life:Life,dt:number,hold:boolean,save:()=>void){
  if(!j)return
  r.jobClockS+=dt
  const s=j.stages[r.stage]
- if(s.kind==='jump'||s.kind==='buy')return
+ if(s.kind==='jump')return
+ if(s.kind==='buy'){
+   if(r.cart.filter(g=>g.good===s.p.good).length>=s.p.n){act.stageDone(r);save()}
+   return
+ }
  const ready=here(life)&&p.speed<.8
  if(s.kind==='sleep'){
    if(ready&&hold){if((r.stageProgress+=dt)>=1){
@@ -31,6 +35,10 @@ export function work(life:Life,dt:number,hold:boolean,save:()=>void){
  const need=s.p.waitS??(s.kind==='board'?s.p.n*2:2)
  if((r.stageProgress+=dt)<need)return
  if(s.kind==='load')life.cargo=1
+ if(s.kind==='deliver'&&s.p.good){
+   if(r.cart.filter(g=>g.good===s.p.good).length<s.p.n){tell('Order incomplete');r.stageProgress=0;return}
+   for(let i=0;i<s.p.n;i++)r.cart.splice(r.cart.findIndex(g=>g.good===s.p.good),1)
+ }
  if(act.stageDone(r)==='done'){
    const late=j.timeLimitS&&r.jobClockS>j.timeLimitS
    const points=act.complete(places(),r)

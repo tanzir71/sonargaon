@@ -1,3 +1,4 @@
+import {chest} from './trade'
 import {places} from '../world/map'
 import {act,type Run} from '../jobs/run'
 import {townAt,rentOf,papersMissing,breaksAt,ripple,untouched,askFor} from '../jobs/timeline'
@@ -14,8 +15,8 @@ export function plotCard(r:Run,id:number){
  ${ERAS.map((e,i)=>{const q=town(r,i)[id];return `<div class="row sp ${i===r.era?'teal':''}"><span>${e.year} · ${q.state} · ${q.use}</span> ${short(q.price)} ${e.coin}</div>`}).join('')}
  <p>${p.causes.map(c=>CAUSES[c.kind].name).join(' · ')} ${s.bank?'River bank · Build an embankment before 1988.':''}</p>
  <p>${rights?'Get '+rights+' papers at Krishnapura. First book · '+breaksAt(p.deed!):p.state==='disputed'?'Return to a year before '+breaksAt(p.deed!)+' for papers.':'Purse · '+short(balance)+' '+e.coin}</p>
- <div class="row g8">${ask?button('buy','Buy · '+short(ask),'mustard',ask>balance):p.state==='mine'?button('build','Plant or build','mustard')+button('sell','Sell plot'):p.state==='wild'?'No seller this season':''}
- ${button('j','Work')}${button('play','Back')}</div>`)
+ <div class="row g8">${ask?button('buy','Buy · '+short(ask),'mustard',ask>balance):p.state==='mine'?button('build','Plant or build','mustard')+button('sell','Sell plot')+chest(r,id):p.state==='wild'?'No seller this season':''}
+ ${button('j','Work')}${p.use==='trade'?button('market','Market'):''}${button('play','Back')}</div>`)
 }
 export function buildCard(r:Run,id:number){
  return card('Leave something in '+ERAS[r.era].year,`<p>${places()[id].name} · ${short(r.purse[r.era])} ${ERAS[r.era].coin} · Choose to preview</p><div class="buildgrid">${Object.entries(causes).map(([k,f])=>`<button data-act="see${k}" class="row p-line" ${act.canBuild(places(),r,id,k)?'':'disabled'}><img src="img/s_${f}.png" class="px" alt=""><span>${CAUSES[k].name}<br>${short(act.buildCost(r,k))}</span></button>`).join('')}</div>${button('e','Back')}`)

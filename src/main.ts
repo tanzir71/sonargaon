@@ -1,5 +1,6 @@
 import './ui/menu.css'
 import {titleScreen,newScreen,button,card} from './ui/screens'
+import {market} from './ui/trade'
 import {freshBid,handleAuction,stage,auction,oath,story,stories} from './sim/auction'
 import {plotCard,buildCard,book,cloth,office,causes,changes,town} from './ui/land'
 import {MOTIFS,CAUSES} from './tuning'
@@ -82,9 +83,7 @@ function jobs(){
  const id=nearby()
  if(id<0)return tell('Find work at the loom or a marked place')
  run.siteId=id
- offers=offersFor(places(),run).filter(j=>['carry','rounds','guide','paper','reclaim'].includes(j.type))
- for(let i=1;offers.length<3&&i<8;i++)offers.push(offersFor(places(),{...run,reroll:run.reroll+i})[0])
- offers.sort((a,b)=>a.slot-b.slot)
+ offers=offersFor(places(),run)
  show('board',board(offers,run))
 }
 function details(){
@@ -135,7 +134,7 @@ function pause(){
 }
 async function begin(resume=false){
  run=resume?saves.loadRun()!:newRun({seed:(el('seed') as HTMLInputElement).value.trim()||seed,who})
- run.open=[...new Set([...run.open,5])].sort()
+ run.open=ERAS.flatMap((e,i)=>e.opens<=run.dues.paid?[i]:[])
  p=run.thread||start()
  if(resume&&run.safePose&&'street' in run&&(run.street as Life).menders.some(m=>m.state==='cut')){
   p=run.safePose;(run.street as Life).menders=[]
@@ -156,9 +155,9 @@ function loom(){
  const lock=!run.open.includes(i)
  return `<button data-act="era${i}" class="col p-${lock?'slot':selected===i?'pick':'ink'}" ${lock?'disabled':''}>
  <img src="./img/e${i}.jpg" alt=""><span class="row sp t-head">${e.year}${lock?icon('lock'):run.era===i?' •':''}</span>
- <span class="t-body">${e.title}</span><span class="t-body">${lock?'Locked':short(run.purse[i])+' '+e.coin}</span></button>`
+ <span class="t-body">${e.title}</span><span class="t-body">${lock?'After '+e.opens+' dues':short(run.purse[i])+' '+e.coin}</span></button>`
  }).join('')}</div>
- <div class="row actions g16">${button('throw',icon('loom')+' '+(selected===run.era?'Stay the night':'Throw to '+ERAS[selected].year),'mustard')}${button('play','Step outside')}${button('j','Work')}${button('b','Land book')}${button('tea','Tea')}</div></footer>`)
+ <div class="row actions g16">${button('throw',icon('loom')+' '+(selected===run.era?'Stay the night':'Throw to '+ERAS[selected].year),'mustard')}${button('play','Step outside')}${button('j','Work')}${button('b','Land book')}${button('market','Market')}</div></footer>`)
 }
 async function enter(){
  show('loading','<span class="t-head">Weaving '+ERAS[run.era].year+'…</span>')
@@ -174,7 +173,7 @@ async function jump(stranded=false){
  if(run.job&&!stranded&&!(next?.kind==='jump'&&selected===next.p.era))return tell('Finish the job or leave it before a throw')
  const prior=run.era;targetId=-1
  const news=(stranded?act.strand(places(),run):act.jump(places(),run,selected))!
- run.open=[...new Set([...run.open,5])].sort()
+ run.open=ERAS.flatMap((e,i)=>e.opens<=run.dues.paid?[i]:[])
  if(run.over)return finish()
  if(!stranded&&next?.kind==='jump')act.stageDone(run)
  p=start();p.park={...p};p.cart=!!run.job
@@ -205,6 +204,21 @@ function action(key:string){
  if(key==='b'&&playing)return mode==='book'?show('play'):show('book',book(run))
  if(key==='cloth')return show('cloth',cloth(run))
  if(key.startsWith('track')){targetId=+key.slice(5);return show('play')}
+ if(key==='market')return show('market',market(run))
+ if(mode==='market'&&(key.startsWith('good:')||key.startsWith('trade:'))){
+   if(dist(p,p.park)>STREET.cartReach&&!p.cart)return tell('Bring your cart first')
+   const [op,code]=key.split(':')
+   if(op==='trade'&&run.job?.type==='order'&&run.cart[+code].good===run.job.p.good)return tell('Keep these goods for the order')
+   if(op==='good')act.take(run,code);else act.trade(run,+code)
+   save();return show('market',market(run))
+ }
+ if(mode==='plot'&&(key==='bury'||key==='dig')){
+   if(dist(p,p.park)>STREET.cartReach&&!p.cart)return tell('Bring your cart first')
+   const id=nearby()
+   if(key==='bury'?act.bury(places(),run,id):act.dig(places(),run,id)){save();tell(key==='bury'?'Chest buried':'Goods recovered');focusPlot()}
+   else tell('Check cart space or an existing chest')
+   return
+ }
  if(key==='title')return title()
  if(key==='e'&&['build','preview'].includes(mode))return focusPlot()
  if(mode==='plot'||mode==='build'||mode==='preview'){
@@ -279,12 +293,13 @@ function action(key:string){
    if(key==='f'&&run.aboard.witnesses)return oath(life)
    if(key==='e'&&life.bid.answer>0){life.bid.answer=0;return tell('Bid answered')}
    if(key==='e'&&stage(run)?.kind==='jump'&&atLoom(p)&&p.cut<0){selected=stage(run)!.p.era;return loom()}
+   if(key==='e'&&stage(run)?.kind==='buy'&&atLoom(p))return show('market',market(run))
    if(key==='e'&&run.job)return
    if(key==='e'&&!atLoom(p)){
     const s=places()[nearby()]
     if(s?.kind==='plot')return focusPlot()
     if(s?.kind==='kachari')return show('office',office(run))
-    if(s&&s.kind!=='mosque')return show('stop',card(s.name,button('j','Work','mustard')+button('tea','Tea')+button('play','Back')))
+    if(s&&s.kind!=='mosque')return show('stop',card(s.name,button('j','Work','mustard')+button('market','Market')+button('play','Back')))
    }
    if(key==='e'&&p.cut>=0&&atLoom(p))return tell('Mend the thread first')
  }
@@ -316,12 +331,12 @@ function tick(dt:number){
  if(mode!=='play')return
  const input=direction();life.update(input,dt)
  handleAuction(life,dt,()=>{act.fail(run);life.bid=freshBid();tell('The other bidder won');save()})
- const before=run.deeds.length
+ const before=run.deeds.length+run.causes.length
  const news=work(life,dt,input.do,save)
  view.zoom=auction(run)&&dist(p,stage(run)!)<22?31:0
  if(run.over)return finish()
  if(news)return show('account',account(run,news))
- if(before!==run.deeds.length){void refreshLand();return}
+ if(before!==run.deeds.length+run.causes.length){void refreshLand();return}
  if(run.dayS>=DAY.seconds+THREAD.graceS){
    if(atLoom(p)&&p.cut<0){loom();return}
    selected=run.era;void jump(true)

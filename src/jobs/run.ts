@@ -48,7 +48,7 @@ export const act = {
   build(sites:Site[], run:Run, plot:number, kind:string) { if (!act.canBuild(sites, run, plot, kind) || !pay(run, act.buildCost(run, kind))) return false; run.causes.push({ plot, kind, era: run.era }); stir(run, STIR.cause); act.findMotifs(sites, run); return true; },
   /** New patterns in the cloth since the last look. */
   findMotifs(sites:Site[], run:Run) { const found = motifsAt(sites, run, 9999).map((m) => m.key + ':' + m.area).filter((k) => !run.motifs.includes(k)); run.motifs.push(...found); for (const _ of found) gain(run, SCORE.motif); return found; },
-  sell(sites:Site[], run:Run, plot:number) { const p = townAt(sites, run, run.era)[plot]; if (p.state !== 'mine') return 0; const n = nice(p.price * LAND.sellBack); run.deeds = run.deeds.filter((d) => d !== p.deed); run.purse[run.era] += n; return n; },
+  sell(sites:Site[], run:Run, plot:number) { const p = townAt(sites, run, run.era)[plot]; if (p.state !== 'mine') return 0; const n = nice(p.price * LAND.sellBack); const d=run.deeds.find(d=>d.plot===p.id&&d.era===p.deed!.era&&(d.soldAt??Infinity)>run.era);if(!d)return 0;d.soldAt=run.era; run.purse[run.era] += n; return n; },
   // ---------- goods
   take(run:Run, good:string) { const n = GOODS[good].buy[run.era]; if (!n || cartRoom(run) < GOODS[good].w || !pay(run, n)) return false; run.cart.push({ good, old: false }); return true; },
   priceOf(run:Run, item:Item) { const n = (item.old ? GOODS[item.good].old : GOODS[item.good].fresh)[run.era]; return Math.floor(n * TRADE.glut ** (run.sold[item.good] || 0)); },
