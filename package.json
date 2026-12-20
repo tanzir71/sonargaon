@@ -1,6 +1,25 @@
 {
- "name":"tana-poren","private":true,"type":"module",
- "scripts":{"dev":"vite","preview":"vite preview","build":"tsc --noEmit && vite build && node scripts/offline.mjs"},
- "dependencies":{"three":"0.187.0"},
- "devDependencies":{"@types/three":"0.187.0","typescript":"~5.9.3","vite":"^7.3.0","prettier":"^3.6.2","tsx":"^4.23.16","playwright":"^1.66.1"}
+  "name": "tana-poren",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsx tests/missions.mjs && tsx --test tests/sim.mjs && tsx tests/ground.mjs",
+    "test:play": "node tests/play.mjs",
+    "test:land": "tsx tests/land.mjs",
+    "test:render": "tsx tests/render.mjs",
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "tsc --noEmit && vite build && node scripts/offline.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.23.16",
+    "playwright": "^1.66.1"
+  }
 }
