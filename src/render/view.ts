@@ -1,0 +1,60 @@
+import * as T from 'three'
+import {MOOD,U,C} from './look.js'
+import {model,pose} from './models'
+import {ground} from '../world/world.js'
+import {Town} from './town'
+import {Thread} from './thread'
+import type {State} from '../world/map'
+import type {Walker} from '../sim/walk'
+export class View{
+ renderer=new T.WebGLRenderer({antialias:true,canvas:document.querySelector('canvas')!})
+ scene=new T.Scene()
+ camera=new T.OrthographicCamera(-1,1,1,-1,1,900)
+ sun=new T.DirectionalLight()
+ sky=new T.HemisphereLight()
+ thread=new Thread()
+ town!:Town
+ hero!:T.Group
+ height=40
+ constructor(){
+  const r=this.renderer,l=this.sun
+  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap
+  l.castShadow=true
+  Object.assign(l.shadow.camera,{left:-60,right:60,top:60,bottom:-60,near:1,far:420})
+  l.shadow.mapSize.setScalar(innerWidth<900?1024:2048);l.shadow.bias=-.0006;l.shadow.normalBias=.25
+  this.scene.add(l,l.target,this.sky,this.thread)
+  this.mood('day')
+  this.resize();addEventListener('resize',()=>this.resize())
+ }
+ resize(){this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));this.renderer.setSize(innerWidth,innerHeight,false)}
+ mood(key:keyof typeof MOOD){
+  const M=MOOD[key]
+  this.sky.color.set(M.sky);this.sky.groundColor.set(M.ground);this.sky.intensity=M.hemiI
+  this.sun.color.set(M.sun);this.sun.intensity=M.sunI
+  this.sun.position.fromArray(M.dir).multiplyScalar(160)
+  U.uFogC.value.set(M.fog);U.uFog.value.set(60,135);U.uTint.value.fromArray(M.tint)
+  this.scene.background=C(M.fog)
+ }
+ async enter(run:State,p:Walker,who='f'){
+   if(this.town){this.town.clearTiles();this.town.removeFromParent();this.hero.removeFromParent()}
+   this.town=new Town(run)
+   this.hero=await model('hero_'+who);this.hero.scale.setScalar(1.55)
+   this.scene.add(this.town,this.hero)
+   await this.town.stream(p.x,p.z,this.height,innerWidth/innerHeight)
+ }
+ draw(p:Walker,f:number,dt:number){
+   const x=T.MathUtils.lerp(p.prev.x,p.x,f),z=T.MathUtils.lerp(p.prev.z,p.z,f),k=innerWidth/innerHeight
+   const view=this.height=T.MathUtils.damp(this.height,p.cart?52:40,8,dt)
+   this.town.stream(x,z,view,k)
+   const c=this.camera
+   Object.assign(c,{left:-view*k/2,right:view*k/2,top:view/2,bottom:-view/2})
+   c.position.set(x+185,185,z+185);c.lookAt(x,0,z);c.updateProjectionMatrix()
+   const a=Math.round(x*8)/8,b=Math.round(z*8)/8
+   this.sun.position.sub(this.sun.target.position);this.sun.target.position.set(a,0,b);this.sun.position.add(this.sun.target.position)
+   U.uTime.value+=dt;U.uFocus.value.set(x,0,z)
+   this.hero.position.set(x,ground(x,z),z);this.hero.rotation.y=p.ry
+   pose(this.hero,Math.sin(p.stride)*Math.min(p.speed*.3,1))
+   this.thread.draw(p,Math.min(1,view/46))
+   this.renderer.render(this.scene,c)
+ }
+}

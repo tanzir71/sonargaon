@@ -1,0 +1,13 @@
+node_modules
+_to_delete
+.DS_Store
+
+_to_delete/
+/reference/
+/START_HERE.md
+/AGENTS.md
+/handover/*
+!/handover/credits.md
+!/handover/STATUS.md
+/local-reports/
+/test-results/
