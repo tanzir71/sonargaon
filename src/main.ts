@@ -1,5 +1,7 @@
 import './ui/menu.css'
 import {titleScreen,newScreen,button,card} from './ui/screens'
+import {Sound} from './audio/sound'
+import {prefs,applySettings,mapKey,settings,remap,credits} from './ui/settings'
 import {weather} from './sim/weather'
 import {workshop,fare,rideName} from './ui/shop'
 import {LOOM} from './tuning'
@@ -42,7 +44,7 @@ function narrative(){
  run.told??=[];run.told.push(n)
  const note=el('notice');clearTimeout(warning)
  note.className='row g8 p-paper';note.innerHTML=`<img class="px" src="img/f_munshi.png" alt="Munshi"><span>${stories[n]}</span>${button('dismiss','×')}`
- warning=window.setTimeout(()=>tell(''),4800)
+ warning=window.setTimeout(()=>action('dismiss'),4800)
 }
 let targetId=-1,previewKind='',compareYear=0,rideTime=0,rideEnd=()=>{},rideCards:string[]=[]
 let compareQueue=Promise.resolve()
@@ -115,6 +117,11 @@ function openChart(){
  <p>White · You &nbsp; Gold · Loom, thread and destination &nbsp; Indigo · Stops</p>${button('play','Back')}`))
  chart(el('bigmap') as HTMLCanvasElement,p,target,true)
 }
+const sound=new Sound()
+let binding=''
+applySettings(saves.settings());sound.enabled=prefs.sound
+function inputAudio(){void sound.start().catch(()=>{})}
+addEventListener('pointerdown',inputAudio,{once:true});addEventListener('keydown',inputAudio,{once:true})
 let canSave=saves.persistent
 function snapshot(){
  if(!playing||run.over)return null
@@ -133,7 +140,7 @@ function title(){playing=false;show('title',titleScreen(saves.loadRun(),canSave)
 function pause(){
  save();show('pause',card('Paused · '+ERAS[run.era].year,`<p>${canSave?'Run saved here.':'This browser cannot save.'}</p>
  <p>WASD or arrows to walk. Shift to run. Space to take or park your cart. Hold Q to wind in slack. Hold E near a cut to tie a knot.</p>
- ${button('play','Continue','mustard')}${button('title','Title screen')}`))
+ ${button('play','Continue','mustard')}${button('settings','Settings')}${button('title','Title screen')}`))
 }
 async function begin(resume=false){
  run=resume?saves.loadRun()!:newRun({seed:(el('seed') as HTMLInputElement).value.trim()||seed,who})
@@ -174,7 +181,7 @@ async function enter(){
 async function jump(stranded=false){
  const next=stage(run)
  if(run.job&&!stranded&&!(next?.kind==='jump'&&selected===next.p.era))return tell('Finish the job or leave it before a throw')
- const prior=run.era;targetId=-1
+ sound.sample('shuttle',.85);const prior=run.era;targetId=-1
  const news=(stranded?act.strand(places(),run):act.jump(places(),run,selected))!
  run.open=ERAS.flatMap((e,i)=>e.opens<=run.dues.paid?[i]:[])
  if(run.over)return finish()
@@ -182,11 +189,28 @@ async function jump(stranded=false){
  p=start();p.park={...p};p.cart=!!run.job
  await enter();save()
  const done=()=>news.dues||news.rent?show('account',account(run,news)):show('play')
- if(prior<selected&&changes(run).length)ride(done);else done()
+ if(!prefs.still&&prior<selected&&changes(run).length)ride(done);else done()
  if(stranded)tell('Stranded · You wake at the loom without your load')
 }
 function action(key:string){
- if(key==='dismiss')return tell('')
+ if(key==='settings')return show('settings',settings())
+ if(key==='credits')return show('credits',credits())
+ if(key==='back')return playing?pause():title()
+ if(key==='remap')return show('remap',remap(''))
+ if(key==='reset'||key.startsWith('key:')){
+  if(key==='reset')prefs.keys={}
+  else mapKey(binding,key.slice(4))
+  saves.saveSettings(prefs);return show('remap',remap(''))
+ }
+ if(key.startsWith('map:')){binding=key.slice(4);return show('binding',remap(binding))}
+ if(key.startsWith('toggle:')){
+   const k=key.slice(7) as Exclude<keyof typeof prefs,'keys'>
+   prefs[k]=!prefs[k];applySettings(prefs);saves.saveSettings(prefs);sound.mute(!prefs.sound)
+   if(!prefs.menders&&playing){p.cut=-1;life.menders=[]}
+   return show('settings',settings())
+ }
+ if(key==='escape'&&['settings','remap','credits'].includes(mode))return playing?pause():title()
+ if(key==='dismiss'){clearTimeout(warning);el('notice').textContent='';el('notice').className='';return}
  if(mode==='loading')return
  if(mode==='ride')return rideEnd()
  if(mode==='compare'){
@@ -222,7 +246,7 @@ function action(key:string){
    if(dist(p,p.park)>STREET.cartReach&&!p.cart)return tell('Bring your cart first')
    const [op,code]=key.split(':')
    if(op==='trade'&&run.job?.type==='order'&&run.cart[+code].good===run.job.p.good)return tell('Keep these goods for the order')
-   if(op==='good')act.take(run,code);else act.trade(run,+code)
+   sound.sample('coins');if(op==='good')act.take(run,code);else act.trade(run,+code)
    save();return show('market',market(run))
  }
  if(mode==='plot'&&(key==='bury'||key==='dig')){
@@ -345,10 +369,13 @@ function update(){
 }
 function tick(dt:number){
  if(mode!=='play')return
- const input=direction();life.update(input,dt)
+ const input=direction();life.update(input,dt,prefs.menders)
+ if(!prefs.menders){run.streak=Math.min(run.streak,1.5);p.cut=-1}
  handleAuction(life,dt,()=>{act.fail(run);life.bid=freshBid();tell('The other bidder won');save()})
  const before=run.deeds.length+run.causes.length
+ const gavel=auction(run)
  const news=work(life,dt,input.do,save)
+ if(gavel&&!auction(run))sound.sample('gavel')
  view.zoom=auction(run)&&dist(p,stage(run)!)<22?31:0
  if(run.over)return finish()
  if(news)return show('account',account(run,news))
@@ -364,10 +391,11 @@ async function boot(){
  await Promise.all([loadTown('./world/'),catalog(),document.fonts.load('700 20px "Anek Bangla"')])
  view=new View()
  title();listen(action)
+ if(import.meta.env.PROD&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>tell('Offline download unavailable'))
  let signTimer=0
  hud.addEventListener('pointerdown',e=>{if((e.target as Element).closest('[data-name="Place sign"]'))signTimer=window.setTimeout(()=>action('tab'),350)})
  addEventListener('pointerup',()=>{clearTimeout(signTimer);if(mode==='compare'&&signTimer)action('release');signTimer=0})
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='play')pause();void sound.ctx?.suspend()}else if(prefs.sound)void sound.ctx?.resume()})
  const clock=new T.Timer();clock.connect(document);let lag=0,next=0
  function frame(t:number){
   clock.update(t);const dt=Math.min(.15,clock.getDelta())
@@ -375,7 +403,7 @@ async function boot(){
    lag+=dt
    while(lag>=1/60){tick(1/60);lag-=1/60}
    if(mode!=='play'){requestAnimationFrame(frame);return}
-   view.street.draw(life)
+   view.street.draw(life);sound.update(life)
    const w=weather(run)
    view.mood(w.mood);view.rain.update(w,p.x,p.z,run.dayS)
    view.draw(p,lag*60,dt)

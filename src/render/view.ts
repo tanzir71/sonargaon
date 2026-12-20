@@ -19,6 +19,7 @@ export class View{
  sun=new T.DirectionalLight()
  sky=new T.HemisphereLight()
  thread=new Thread()
+ hero!:T.Group
  town!:Town
  before?:Town
  preview?:T.Group
@@ -30,30 +31,12 @@ export class View{
   const s=places()[id],m=(await model(name)).clone()
   m.position.set(s.x,ground(s.x,s.z),s.z);m.rotation.y=s.ry
   this.scene.add(m);this.preview=m
-  for(const tile of this.town.cache.values())tile.root.traverse(o=>{
-   if(o instanceof T.InstancedMesh){
-    const matrix=new T.Matrix4()
-    for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix)
-     if(Math.hypot(matrix.elements[12]-s.x,matrix.elements[14]-s.z)<7){
-       o.userData.old??=[];o.userData.old.push([i,matrix.clone()])
-       o.setMatrixAt(i,matrix.makeScale(0,0,0));o.instanceMatrix.needsUpdate=true
-     }
-    }
-   }
-  })
+  this.town.hide=s
  }
  hidePreview(){
-  if(!this.preview)return
-  this.preview.removeFromParent();this.preview=undefined
-  for(const tile of this.town.cache.values())tile.root.traverse(o=>{
-   if(o instanceof T.InstancedMesh&&o.userData.old){
-    for(const [i,m] of o.userData.old)o.setMatrixAt(i,m)
-    o.instanceMatrix.needsUpdate=true;delete o.userData.old
-   }
-  })
+  this.preview?.removeFromParent();this.preview=undefined
+  this.town.hide=undefined
  }
-
- hero!:T.Group
  height=40
  constructor(){
   const r=this.renderer,l=this.sun
@@ -90,6 +73,7 @@ export class View{
    const x=T.MathUtils.lerp(p.prev.x,p.x,f),z=T.MathUtils.lerp(p.prev.z,p.z,f),k=innerWidth/innerHeight
    const view=this.height=T.MathUtils.damp(this.height,this.wide?80:this.zoom||(p.cart?52:40),8,dt)
    this.town.stream(x,z,view,k);this.before?.stream(x,z,80,k)
+   this.town.cull(x,z,view,k);if(this.split)this.before?.cull(x,z,view,k)
    const c=this.camera
    Object.assign(c,{left:-view*k/2,right:view*k/2,top:view/2,bottom:-view/2})
    c.position.set(x+185,185,z+185);c.lookAt(x,0,z);c.updateProjectionMatrix()

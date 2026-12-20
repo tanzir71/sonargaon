@@ -9,12 +9,12 @@ export const card=(heading:string,html:string)=>`<article class="col g12 p-paper
 export function titleScreen(last:Run|null,safe:boolean){
  return `<div class="cover"><section class="titleSide col g16">
  <div class="must" lang="bn">${bangla(GAME.native,20,2)}</div>
- <h1 aria-label="Tana Poren">${logo(innerHeight<560?4:7)}</h1>
+ <h1 aria-label="Tana Poren"><span class="sr">Tana Poren · A time travel game set in Sonargaon, Bangladesh</span>${logo(innerHeight<560?4:7)}</h1>
  <p class="mut">Warp and weft. Also, coming and going.</p>
  <div class="col g8 menuList">
  ${last?button('resume',icon('play')+' Resume · '+ERAS[last.era].year,'mustard'):''}
  ${button('new',(!last?icon('play'):'')+' New run',last?'ink':'mustard')}
- ${button('past','Past runs & saves')}
+ ${button('past','Past runs & saves')}${button('settings','Settings')}${button('credits','About & credits')}
  </div>
  ${safe?'':'<p class="must">Storage unavailable. This run cannot be saved.</p>'}
  <p class="mut">Sonargaon, Bangladesh<br><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data from OpenStreetMap contributors</a></p>

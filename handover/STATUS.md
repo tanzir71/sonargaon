@@ -29,3 +29,7 @@ All seven kinds of work are open. The market has eight goods, falling offers and
 ## 7 · Fit loom parts, hire rides and cross the highway in changing seasons
 
 The 2071 workshop upgrades four parts. The six rides use their own handling, fares and capacity. Seasonal light, fog, rain, mud and job twists affect journeys. Highway vehicles follow the local road direction with proximity alerts. The traffic model approximates lane keeping. Next are sound, accessibility, phone layout, offline play and detail levels.
+
+## 8 · Add a loom score, offline play, controls and accessibility settings
+
+Added sound, credits, clear type, reduced motion, key bindings, gamepad input, phone layouts, a subfolder-scoped offline cache and near/far scenery. Suno showed no remaining credits and disabled creation. Seven original Web Audio arrangements crossfade over the same shuttle pulse. The river layer reuses slowed soft impacts. See credits for licences. Next is the formal test and balance pass.
