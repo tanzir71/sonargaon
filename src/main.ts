@@ -1,5 +1,8 @@
 import './ui/menu.css'
 import {titleScreen,newScreen,button,card} from './ui/screens'
+import {weather} from './sim/weather'
+import {workshop,fare,rideName} from './ui/shop'
+import {LOOM} from './tuning'
 import {market} from './ui/trade'
 import {freshBid,handleAuction,stage,auction,oath,story,stories} from './sim/auction'
 import {plotCard,buildCard,book,cloth,office,causes,changes,town} from './ui/land'
@@ -50,7 +53,7 @@ function focusPlot(){
 async function refreshLand(){
  save();world=new Street(run);life.world=world
  show('loading','The town is changing…')
- await view.enter(run,p,run.who);show('play')
+ await view.enter(run,p,run.who,weather(run).season);show('play')
 }
 function setSplit(x:number){
  view.split=Math.min(.98,Math.max(.02,x))
@@ -157,14 +160,14 @@ function loom(){
  <img src="./img/e${i}.jpg" alt=""><span class="row sp t-head">${e.year}${lock?icon('lock'):run.era===i?' •':''}</span>
  <span class="t-body">${e.title}</span><span class="t-body">${lock?'After '+e.opens+' dues':short(run.purse[i])+' '+e.coin}</span></button>`
  }).join('')}</div>
- <div class="row actions g16">${button('throw',icon('loom')+' '+(selected===run.era?'Stay the night':'Throw to '+ERAS[selected].year),'mustard')}${button('play','Step outside')}${button('j','Work')}${button('b','Land book')}${button('market','Market')}</div></footer>`)
+ <div class="row actions g16">${button('throw',icon('loom')+' '+(selected===run.era?'Stay the night':'Throw to '+ERAS[selected].year),'mustard')}${button('play','Step outside')}${button('j','Work')}${button('b','Land book')}${button('market','Market')}${run.era===5?button('parts','Loom parts'):''}</div></footer>`)
 }
 async function enter(){
  show('loading','<span class="t-head">Weaving '+ERAS[run.era].year+'…</span>')
  world=new Street(run)
  life=new Life(run,p,world,tell)
  if(run.thread&&'street' in run)Object.assign(life,run.street)
- await view.enter(run,p,run.who)
+ await view.enter(run,p,run.who,weather(run).season)
  view.street.draw(life)
  view.draw(p,1,0)
 }
@@ -195,7 +198,7 @@ function action(key:string){
   }
   if(key==='release'||key==='escape'){
    view.split=0;view.wide=false;show('loading','Returning…')
-   compareQueue=compareQueue.then(async()=>{if(view.town.run!==run)await view.enter(run,p,run.who);show('play')})
+   compareQueue=compareQueue.then(async()=>{if(view.town.run!==run)await view.enter(run,p,run.who,weather(run).season);show('play')})
   }
   return
  }
@@ -204,6 +207,16 @@ function action(key:string){
  if(key==='b'&&playing)return mode==='book'?show('play'):show('book',book(run))
  if(key==='cloth')return show('cloth',cloth(run))
  if(key.startsWith('track')){targetId=+key.slice(5);return show('play')}
+ if(key==='parts'&&run.era===5)return show('parts',workshop(run))
+ if(key.startsWith('improve:')&&mode==='parts'){
+   act.improve(run,key.slice(8) as keyof typeof LOOM)
+   save();return show('parts',workshop(run))
+ }
+ if(key==='hire'&&mode==='market'&&run.purse[run.era]>=fare(run)){
+   if(run.hire)return tell('Already hired for today')
+   run.purse[run.era]-=fare(run);p.cart=true;p.ride=run.hire=rideName(run);p.charge=1500
+   save();return show('play')
+ }
  if(key==='market')return show('market',market(run))
  if(mode==='market'&&(key.startsWith('good:')||key.startsWith('trade:'))){
    if(dist(p,p.park)>STREET.cartReach&&!p.cart)return tell('Bring your cart first')
@@ -313,14 +326,17 @@ function action(key:string){
 const time=(s:number)=>Math.floor(Math.max(0,s)/60)+':'+String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')
 function update(){
  const e=ERAS[run.era],here=atLoom(p)
- hud.innerHTML=place(e.year,'Panam Lane',time(DAY.seconds-run.dayS)+' daylight')+score(run.score,run.streak.toFixed(1),[short(run.purse[run.era]),e.coin])+helm({meters:[1-p.length/run.spoolM,1-run.dayS/DAY.seconds,run.food],v:Math.floor(run.spoolM-p.length),stir:Math.floor(run.stir),note:here?'At the loom':'Loom '+Math.round(p.length)+' m back'})+
+ hud.innerHTML=place(e.year,places().reduce((a,b)=>dist(a,p)<dist(b,p)?a:b).name,weather(run).season+' · '+time(DAY.seconds-run.dayS)+' daylight')+score(run.score,run.streak.toFixed(1),[short(run.purse[run.era]),e.coin])+helm({meters:[1-p.length/run.spoolM,1-run.dayS/DAY.seconds,run.food],v:Math.floor(run.spoolM-p.length),stir:Math.floor(run.stir),note:here?'At the loom':'Loom '+Math.round(p.length)+' m back'})+
  `${strip(life)}<canvas data-act="m" id="map" class="px p-ink" width="96" height="96"></canvas><div class="row g8 p-ink" id="prompt">${nearby()>=0?button('e',here?'E · Loom':'E · '+places()[nearby()].name,'mustard'):''}${nearby()>=0?button("j","J · Work"):""}<span>Space · ${p.cart?"Park":"Cart"} &nbsp; Q · Wind in</span></div>`
  hud.querySelector<HTMLElement>('[data-name="Place sign"]')!.dataset.act='escape'
  document.querySelector<HTMLElement>('[data-hold="do"]')!.textContent=readyToKnot(p)?'Knot':here?'Loom':'Use'
  const witnesses=run.aboard.witnesses
  if(witnesses)hud.insertAdjacentHTML('beforeend',`<div class="witness p-ink row g4">${Array.from({length:witnesses},(_,i)=>`<img class="px" style="opacity:${life.bid.rest[i]>.1?.4:1}" alt="Witness" src="img/f_${['merchant','weaver_woman','porter','farmer'][i]}.png">`).join('')}${button('f','F · Swear')}</div>`)
  const m=life.menders.find(m=>m.state==='cut'||m.state==='warn')
- const danger=p.cut>=0?(readyToKnot(p)?'Hold E to knot · '+time(THREAD.knotS-p.knot):'Cut thread · '+Math.ceil(dist(p,p.pins[p.cut]))+' m to gap'):m?'Mender · '+m.state+' · '+Math.ceil(m.time)+' s':run.dayS>DAY.seconds?'Dark · '+time(DAY.seconds+THREAD.graceS-run.dayS)+' to get home':''
+ const bus=life.actors.find(a=>a.large&&dist(p,a)<(a.speed+Math.max(9,p.speed))*3.5)
+ const follower=life.menders.find(a=>a.state==='follow'&&dist(p,a)<Math.max(12,LOOM.bell.steps[run.parts.bell]))
+ const warningText=bus?bus.name+' · '+Math.ceil(dist(p,bus))+' m':follower?'Mender · '+Math.ceil(dist(p,follower))+' m':weather(run).season==='wet'&&run.dayS>60&&run.dayS<80?'Rain in '+Math.ceil(80-run.dayS)+' s':''
+ const danger=p.cut>=0?(readyToKnot(p)?'Hold E to knot · '+time(THREAD.knotS-p.knot):'Cut thread · '+Math.ceil(dist(p,p.pins[p.cut]))+' m to gap'):m?'Mender · '+m.state+' · '+Math.ceil(m.time)+' s':run.dayS>DAY.seconds?'Dark · '+time(DAY.seconds+THREAD.graceS-run.dayS)+' to get home':warningText
  if(danger)hud.insertAdjacentHTML('beforeend',`<div id="warning" class="p-red">${danger}</div>`)
  hud.querySelector<HTMLElement>('[data-name="Purse"]')!.dataset.act='b'
  const target=run.job?.stages[run.stage]||places()[targetId]
@@ -360,7 +376,8 @@ async function boot(){
    while(lag>=1/60){tick(1/60);lag-=1/60}
    if(mode!=='play'){requestAnimationFrame(frame);return}
    view.street.draw(life)
-   view.mood(run.dayS>DAY.seconds?'night':run.dayS>300?'dawn':'day')
+   const w=weather(run)
+   view.mood(w.mood);view.rain.update(w,p.x,p.z,run.dayS)
    view.draw(p,lag*60,dt)
    if(t>next){narrative();update();next=t+200}
   }else if(mode==='compare'||mode==='ride'){

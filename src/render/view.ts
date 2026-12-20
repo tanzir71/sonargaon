@@ -4,12 +4,14 @@ import {townAt,askFor,untouched} from '../jobs/timeline'
 import {places} from '../world/map'
 import {model,pose} from './models'
 import {ground} from '../world/world.js'
+import {WeatherArt} from './rain'
 import {Town} from './town'
 import {Thread} from './thread'
 import type {State} from '../world/map'
 import type {Walker} from '../sim/walk'
 import {StreetArt} from './street'
 export class View{
+ rain=new WeatherArt()
  street=new StreetArt()
  renderer=new T.WebGLRenderer({antialias:true,canvas:document.querySelector('canvas')!})
  scene=new T.Scene()
@@ -59,7 +61,7 @@ export class View{
   l.castShadow=true
   Object.assign(l.shadow.camera,{left:-60,right:60,top:60,bottom:-60,near:1,far:420})
   l.shadow.mapSize.setScalar(innerWidth<900?1024:2048);l.shadow.bias=-.0006;l.shadow.normalBias=.25
-  this.scene.add(this.street,l,l.target,this.sky,this.thread)
+  this.scene.add(this.rain,this.street,l,l.target,this.sky,this.thread)
   this.mood('day')
   this.resize();addEventListener('resize',()=>this.resize())
  }
@@ -72,12 +74,12 @@ export class View{
   U.uFogC.value.set(M.fog);U.uFog.value.set(60,135);U.uTint.value.fromArray(M.tint)
   this.scene.background=C(M.fog)
  }
- async enter(run:State,p:Walker,who='f'){
+ async enter(run:State,p:Walker,who='f',season='cool'){
    if(this.town){this.town.clearTiles();this.town.removeFromParent();this.hero.removeFromParent()}
    this.before?.clearTiles();this.before?.removeFromParent()
    const sale=townAt(places(),run,run.era).filter(q=>askFor(run,run.era,q)).map(q=>q.id)
-   this.town=new Town(run,'cool',sale)
-   this.before=run.deeds.length||run.causes.some(c=>c.era<=run.era)?new Town(untouched(run)):undefined
+   this.town=new Town(run,season,sale)
+   this.before=run.deeds.length||run.causes.some(c=>c.era<=run.era)?new Town(untouched(run),season):undefined
    if(this.before){this.before.visible=false;this.scene.add(this.before)}
    this.hero=await model('hero_'+who);this.hero.scale.setScalar(1.55)
    this.scene.add(this.town,this.hero)

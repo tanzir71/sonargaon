@@ -1,3 +1,4 @@
+import {hire} from './shop'
 import {act,cartRoom,type Run} from '../jobs/run'
 import {ERAS,GOODS,TRADE} from '../tuning'
 import {places} from '../world/map'
@@ -18,7 +19,7 @@ export function market(r:Run){
   return `<div class="row sp">${GOODS[item.good].name}${item.old?' · Old':''} ${button('trade:'+i,value?'Sell · '+short(value):'No buyer','ink',!value)}</div>`
  }).join('')||'Empty'}
  <p>Each sale lowers the next offer. Selling goods from the future stirs the menders.</p>
- <div class="row g8">${button('play','Back','mustard')}${button('tea','Tea · '+short(Math.round(e.day/10)))}</div>`)
+ <div class="row g8">${hire(r)+button('play','Back','mustard')}${button('tea','Tea · '+short(Math.round(e.day/10)))}</div>`)
 }
 export function chest(r:Run,id:number){
  const c=r.chests.find(q=>q.plot===id&&q.era<=r.era)

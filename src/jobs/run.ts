@@ -2,10 +2,10 @@
 import type {Site,Deed,Cause} from './types'
 import type {Walker} from '../sim/walk'
 import { askFor, booksAfter, motifsAt, papersMissing, rentOf, townAt, worthAt, nice } from './timeline.js';
-import { CAUSES, DUES, duesAt, ERAS, FUTURE, GOODS, HOME, LAND, LOOM, MEMORY, SCORE, START, STIR, TRADE } from '../tuning.js';
+import { RIDES,CAUSES, DUES, duesAt, ERAS, FUTURE, GOODS, HOME, LAND, LOOM, MEMORY, SCORE, START, STIR, TRADE } from '../tuning.js';
 
 export const newRun = ({ seed, who = 'f', loom = 42 }:{seed:string,who?:string,loom?:number}) => ({
-  seed, who, told:[] as number[], era: START.era, siteId: loom, loom, throws: 0, clocks: ERAS.map(() => 0), seenAt: ERAS.map(() => 0), open: ERAS.flatMap((e, i) => (e.opens === 0 ? [i] : [])), purse: START.purse.slice(),
+  seed, who, hire:'', told:[] as number[], era: START.era, siteId: loom, loom, throws: 0, clocks: ERAS.map(() => 0), seenAt: ERAS.map(() => 0), open: ERAS.flatMap((e, i) => (e.opens === 0 ? [i] : [])), purse: START.purse.slice(),
   deeds: [] as Deed[], causes: [] as Cause[], chests: [] as {plot:number,era:number,goods:string[]}[], cart: [] as Item[], sold: {} as Record<string,number>, motifs: [] as string[], parts: { spool: 0, cart: 0, wax: 0, bell: 0 }, spoolM: START.spoolM, stir: 0, lives: START.lives, dues: { n: 0, paid: 0, inThrows: DUES.every },
   jobIndex: 0, reroll: 0, score: 0, streak: 1, bestStreak: 1, aboard: { witnesses: 0, people: 0 }, recent: { types: [] as string[], sites: [] as number[], areas: [] as string[], eras: [] as number[] }, job: null as Job|null, stage: 0, stageProgress: 0, jobClockS: 0,
   dayS: 0, food: 1, thread: null as Walker|null,   // written by the game at each save. thread: the way walked today, as [x, z] pairs, and where it is cut
@@ -20,7 +20,7 @@ export type Run=ReturnType<typeof newRun>
 export type News={rent:number,rows:number[][],seasons:number,dues:null|{amount:number,paid:boolean},opened:number[]}
 import {makeOffers} from './generator'
 export const offersFor=makeOffers
-export const cartRoom = (run:Run) => LOOM.cart.steps[run.parts.cart] - run.cart.reduce((a, g) => a + GOODS[g.good].w, 0);
+export const cartRoom = (run:Run) => LOOM.cart.steps[run.parts.cart] + (RIDES[run.hire as keyof typeof RIDES]?.loads??0) - run.cart.reduce((a, g) => a + GOODS[g.good].w, 0);
 const gain = (run:Run, pts:number) => { const g = Math.round(pts * run.streak); run.score += g; return g; };
 const bump = (run:Run, by:number) => { run.streak = Math.min(SCORE.streakCap, Math.max(1, +(run.streak + by).toFixed(2))); run.bestStreak = Math.max(run.bestStreak, run.streak); };
 const push = <T>(list:T[], v:T, n:number) => [v, ...list.filter((x) => x !== v)].slice(0, n);
@@ -31,7 +31,7 @@ export const act = {
   // ---------- the loom
   /** Throw to another stop, or stay the night at this one. Returns what the munshi has to say: rent kept, dues taken, stops opened. */
   jump(sites:Site[], run:Run, era:number) {
-    if (!run.open.includes(era)) return null; run.throws += 1; run.era = era; run.clocks[era] += 1; run.siteId = run.loom; run.sold = {}; run.dayS = 0; run.thread = null; stir(run, -STIR.calmPerThrow); const town = townAt(sites, run, era), seasons = Math.min(LAND.rentCap, run.throws - run.seenAt[era]), rows = town.map((p) => [p.id, rentOf(p) * seasons]).filter((r) => r[1]), rent = rows.reduce((a, r) => a + r[1], 0); run.seenAt[era] = run.throws; run.purse[era] += rent;
+    if (!run.open.includes(era)) return null; run.throws += 1; run.hire='';run.era = era; run.clocks[era] += 1; run.siteId = run.loom; run.sold = {}; run.dayS = 0; run.thread = null; stir(run, -STIR.calmPerThrow); const town = townAt(sites, run, era), seasons = Math.min(LAND.rentCap, run.throws - run.seenAt[era]), rows = town.map((p) => [p.id, rentOf(p) * seasons]).filter((r) => r[1]), rent = rows.reduce((a, r) => a + r[1], 0); run.seenAt[era] = run.throws; run.purse[era] += rent;
     const news:News = { rent, rows, seasons, dues: null, opened: [] }; run.dues.inThrows -= 1;
     if (run.dues.inThrows <= 0) { const n = duesAt(run.dues.n), ok = run.purse[HOME] >= n; run.dues.inThrows = DUES.every; if (ok) { run.purse[HOME] -= n; run.dues.n += 1; run.dues.paid += 1; gain(run, SCORE.dues); for (const [i, e] of ERAS.entries()) if (e.opens <= run.dues.paid && !run.open.includes(i)) { run.open = [...run.open, i].sort(); news.opened.push(i); } } else { run.lives -= 1; run.streak = 1; if (run.lives <= 0) run.over = { throws: run.throws }; } news.dues = { amount: n, paid: ok }; }
     run.stats.best = Math.max(run.stats.best, worthAt(townAt(sites, run, HOME))); return news;

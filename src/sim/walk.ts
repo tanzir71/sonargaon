@@ -1,4 +1,4 @@
-import {MOVE,THREAD,STREET} from '../tuning'
+import {handling,RIDES,MOVE,THREAD,STREET} from '../tuning'
 import {dist,type Street} from '../world/map'
 import {wet,road} from '../world/world.js'
 import type {XY} from '../jobs/types'
@@ -12,7 +12,7 @@ export function walk(p:Walker,input:Input,world:Street,limit:number,dt:number,fo
  const {x,z}=p
  p.prev.x=x;p.prev.z=z
  world.around(x,z)
- const mode=p.cart?MOVE.hand_cart:input.run&&food>0?MOVE.run:MOVE.foot
+ const mode=p.cart?p.ride?{...RIDES[p.ride as keyof typeof RIDES],...handling[p.ride]}:MOVE.hand_cart:input.run&&food>0?MOVE.run:MOVE.foot
  const amplitude=Math.min(1,Math.hypot(input.x,input.z))
  const weight=p.cart?1-Math.max(0,p.load-2)*STREET.drag:1
  const target=amplitude*mode.mps*(road(x,z)>0?1:mode.off)*weight*factor*(p.cart&&!food?.7:1)
@@ -44,6 +44,7 @@ export function walk(p:Walker,input:Input,world:Street,limit:number,dt:number,fo
  else if(dist(p,last)>=THREAD.pointM)pins.push({x:p.x,z:p.z,m:p.length})
  const moved=Math.hypot(p.x-x,p.z-z)
  if(p.cart&&moved<p.speed*dt*.26){p.impact=p.speed;p.speed*=.25}
+ if(p.cart&&p.ride==='easy_bike'&&(p.charge-=moved)<=0){p.ride='';p.charge=0}
  p.stride+=moved*1.55
  return moved
 }

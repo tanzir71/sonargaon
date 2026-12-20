@@ -100,3 +100,8 @@ export const PAY = { perKm: 1.1, floor: 0.45, heatBonus: 0.2 };  // in days' pay
 export const SAVE = { key: 'tana-poren', everyS: 20, keepRuns: 50, version: 1 };
 
 export const STREET={brake:.8,accel:1.2,drag:.04,knock:4,walkers:14,traffic:4,omit:125,spawn:90,follow:64,market:14,close:1.5,cartReach:5}
+
+export const handling:Record<string,{turn:number,off:number}>={
+ bullock_cart:{turn:90,off:.9},horse_cart:{turn:150,off:.5},rickshaw:{turn:260,off:.4},easy_bike:{turn:200,off:.5},glide_pod:{turn:180,off:.8}
+}
+export const HIGHWAY={speed:17,normal:5,rush:4,warning:3,range:105}

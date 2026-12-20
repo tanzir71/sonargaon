@@ -21,7 +21,7 @@ export class StreetArt extends T.Group{
  draw(life:Life){
   for(const m of this.pools.values())if(m)m.count=0
   const {p}=life
-  for(const a of life.actors)if(dist(p,a)<74)this.addOne(a.name,a.x,a.z,a.ry,a.cart?1.3:1.55,a.cart?0:Math.abs(Math.sin(a.age*5))*.12)
+  for(const a of life.actors)if(dist(p,a)<74)this.addOne(a.name,a.x,a.z,a.ry,a.large?1.15:a.cart?1.3:1.55,a.cart?0:Math.abs(Math.sin(a.age*5))*.12)
   for(const m of life.menders)if(m.state!=='away')this.addOne('mender',m.x,m.z,m.ry,1.55)
   const {x,z}=p.cart?{x:p.x+2.4*Math.sin(p.ry),z:p.z+2.4*Math.cos(p.ry)}:p.park
   this.addOne(p.ride||'hand_cart',x,z,p.ry,1.3)

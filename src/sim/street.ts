@@ -1,11 +1,12 @@
-import {STIR,THREAD,STREET,LOOM,DAY} from '../tuning'
+import {weather} from './weather'
+import {HIGHWAY,STIR,THREAD,STREET,LOOM,DAY} from '../tuning'
 import {road,roadTurn,wet,roadClass,hash,waterKind,isBridge} from '../world/world.js'
 import {dist,places,type Street} from '../world/map'
 import {act,type Run,type Item} from '../jobs/run'
 import type {XY} from '../jobs/types'
 import {walk,type Walker,type Input} from './walk'
 
-type Actor=XY & {name:string,ry:number,speed:number,cart:boolean,near:number,age:number}
+type Actor=XY & {large?:boolean,name:string,ry:number,speed:number,cart:boolean,near:number,age:number}
 type Mender=XY & {state:'follow'|'warn'|'cut'|'away',ry:number,time:number,freeze:number,target:number}
 const people=[['farmer','weaver_woman','boatman','porter'],['farmer','weaver_woman','merchant','boatman'],['cloth_agent','surveyor','merchant','weaver_woman'],['student','shop_woman','boatman'],['student','shop_woman','engineer'],['future_man','future_woman']]
 export const crowdNames=(era:number)=>people[era]
@@ -48,7 +49,33 @@ export class Life{
    this.tell('Load slipped · E to pick it up')
   }while(all)
  }
+ nextBus=0
+ highway(){
+   if(![3,4].includes(this.run.era)||this.age<this.nextBus)return
+   this.nextBus=this.age+(this.run.job?.twists.includes('traffic')?HIGHWAY.rush:HIGHWAY.normal)
+   const {p}=this
+   let x=0,z=0,best=Infinity
+   for(let i=-80;i<=80;i+=6)for(let j=-80;j<=80;j+=6){
+    if(i*i+j*j<best&&roadClass(p.x+i,p.z+j,2)===3&&road(p.x+i,p.z+j)>2){
+     best=i*i+j*j;x=p.x+i;z=p.z+j
+    }
+   }
+   if(best===Infinity)return
+   const ry=roadTurn(x,z,24)
+   for(let side=0;side<2;side++){
+    const a=ry+side*Math.PI
+    let X=x,Z=z
+    for(let i=0;i<19;i++){
+     const turn=roadTurn(X,Z,12)
+     const s=Math.cos(turn-a)<0?-1:1
+     X-=s*Math.sin(turn)*5;Z-=s*Math.cos(turn)*5
+    }
+    if(dist(p,{x:X,z:Z})<74||roadClass(X,Z,4)!==3)continue
+    this.actors.push({name:side?'bus':'truck',x:X,z:Z,ry:a,cart:true,large:true,age:0,speed:HIGHWAY.speed,near:99})
+   }
+ }
  traffic(dt:number){
+   this.highway()
    const {p,run:r}=this
    for(let i=this.actors.length-1;i>=0;i--){
     const a=this.actors[i]
@@ -62,12 +89,16 @@ export class Life{
     }
     a.ry+=turn*dt*4
     const x=a.x+Math.sin(a.ry)*dt*a.speed,z=a.z+Math.cos(a.ry)*dt*a.speed
+    if(a.large){
+     const align=roadTurn(a.x,a.z,12)
+     a.ry+=delta(align+(Math.cos(align-a.ry)<0?Math.PI:0),a.ry)*dt*6
+    }
     if(wet(x,z)<-.4&&road(x,z)>-1.3){a.x=x;a.z=z}else a.ry+=Math.PI
     const d=dist(a,p)
-    if(!a.cart){if(d<2.2&&p.cart)p.speed=Math.min(p.speed,4);continue}
+    if(!a.cart){if(d<(r.job?.twists.includes('fair')?5:2.2)&&p.cart&&p.ride!=='horse_cart')p.speed=Math.min(p.speed,4);continue}
     if(a.age<3)continue
-    const gap=d-2
-    if(gap<0){if(p.speed>STREET.knock)this.knock();p.speed*=.7;a.near=-1}
+    const gap=d-(a.large?4:2)
+    if(gap<0){if(p.speed>STREET.knock||a.large)this.knock(a.large);p.speed*=.7;a.near=-1}
     else if(gap<STREET.close&&p.speed>1)a.near=Math.min(a.near,gap)
     else if(gap>3&&a.near<99){
      if(a.near>=0)this.tell('+'+act.near(r,1-a.near/STREET.close)+' Needle’s eye')
@@ -109,6 +140,7 @@ export class Life{
       const t=p.pins[m.target]
       if(!t||best===Infinity)continue
       m.ry=Math.atan2(t.x-m.x,t.z-m.z)
+      if(p.ride==="glide_pod"&&dist(p,m)>32)continue
       if(best<1){
        if(dist(p,m)<THREAD.driveOffM||this.safe(m)){drive();continue}
        m.state='warn';m.time=STIR.warnS;this.tell('Walk back along the thread to drive the mender off')
@@ -124,9 +156,12 @@ export class Life{
  }
  update(input:Input,dt:number,enabled=true){
   const {p,run:r}=this
-  this.age+=dt;this.cool-=dt;r.dayS+=dt;r.food=Math.max(0,r.food-DAY.foodPerS*dt*(p.cart?1.5:input.run?3:1))
+  const w=weather(r);this.age+=dt;this.cool-=dt;r.dayS+=dt;r.food=Math.max(0,r.food-DAY.foodPerS*dt*(w.heat?1.5:1)*(p.cart?1.5:input.run?3:1))
   p.load=this.cargo+r.cart.length+r.aboard.people+r.aboard.witnesses
-  const moved=walk(p,input,this.world,r.spoolM,dt,r.food)
+  const mud=w.rain&&roadClass(p.x,p.z,2)<2?.7:1
+  const weight=p.cart&&r.job?.twists.includes('heavy')?.75:1
+  const moved=walk(p,input,this.world,r.spoolM,dt,r.food,mud*weight)
+  if(!p.ride&&r.hire){r.hire='';this.tell('Battery empty · Hand cart returned')}
   r.stats.metres+=moved
   if(p.impact>STREET.knock)this.knock()
   this.traffic(dt);this.mend(input,dt,enabled)

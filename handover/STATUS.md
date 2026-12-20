@@ -25,3 +25,7 @@ The ledger now offers reclamations, overnight stops, witnesses, oaths, a gavel t
 ## 6 · Trade goods, bury chests and protect land beside the Meghna
 
 All seven kinds of work are open. The market has eight goods, falling offers and stir. Chests age across stops, and the shipping landing, bank erosion and embankments use the supplied map. A sale now records its year to preserve prior ownership. There is a small market at the loom so the first spool can reach trade. Next are transport, parts and weather.
+
+## 7 · Fit loom parts, hire rides and cross the highway in changing seasons
+
+The 2071 workshop upgrades four parts. The six rides use their own handling, fares and capacity. Seasonal light, fog, rain, mud and job twists affect journeys. Highway vehicles follow the local road direction with proximity alerts. The traffic model approximates lane keeping. Next are sound, accessibility, phone layout, offline play and detail levels.
