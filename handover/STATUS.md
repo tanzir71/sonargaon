@@ -9,3 +9,7 @@ Next up are the hand cart, traffic, menders, dusk and local saves.
 ## 2 · Push the hand cart through traffic and keep the thread intact
 
 Added a title, seeds and characters, cart inertia, loose loads, street traffic, menders, winding and knotting, dusk, stranding, pause, and rotating local saves. For this build Space collects a practice load and stirs the menders. People use rigid instancing with a walking bounce. Next are paid jobs and the account.
+
+## 3 · Earn wages in local coins and pay the house dues
+
+The seeded board, four job types, day and food meters, tea at the loom, six purses, account, chart, end of run, best runs, share card, export and import are live. Interaction extends to 12 m at buildings because their collision radius can exceed the reference target. The loom has the first tea stall. Next are deeds, papers and the changing town.

@@ -18,6 +18,8 @@ export type Stage={kind:string,site:number,x:number,z:number,radiusM:number,p:Re
 export type Job={id:string,type:string,era:number,where:number,stages:Stage[],people:number,area?:string,deed:Pick<Deed,'plot'|'era'>|null,cause:Cause|null,twists:string[],expectedS:number,dayS:number[],timeLimitS:number|null,pay:number,score:number,p:Record<string,any>,metres:number,slot:number,throws:number}
 export type Run=ReturnType<typeof newRun>
 export type News={rent:number,rows:number[][],seasons:number,dues:null|{amount:number,paid:boolean},opened:number[]}
+import {makeOffers} from './generator'
+export const offersFor=makeOffers
 export const cartRoom = (run:Run) => LOOM.cart.steps[run.parts.cart] - run.cart.reduce((a, g) => a + GOODS[g.good].w, 0);
 const gain = (run:Run, pts:number) => { const g = Math.round(pts * run.streak); run.score += g; return g; };
 const bump = (run:Run, by:number) => { run.streak = Math.min(SCORE.streakCap, Math.max(1, +(run.streak + by).toFixed(2))); run.bestStreak = Math.max(run.bestStreak, run.streak); };

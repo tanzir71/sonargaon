@@ -122,7 +122,7 @@ export class Life{
  }
  update(input:Input,dt:number,enabled=true){
   const {p,run:r}=this
-  this.age+=dt;this.cool-=dt;r.dayS+=dt
+  this.age+=dt;this.cool-=dt;r.dayS+=dt;r.food=Math.max(0,r.food-DAY.foodPerS*dt*(p.cart?1.5:input.run?3:1))
   p.load=this.cargo+r.cart.length+r.aboard.people+r.aboard.witnesses
   const moved=walk(p,input,this.world,r.spoolM,dt,r.food)
   r.stats.metres+=moved

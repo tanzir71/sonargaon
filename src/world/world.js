@@ -15,7 +15,7 @@ export const bounds=()=>T;
 export const ground=(x,z)=>{const s=edge(x,z);return s<0?-Math.min(4,.2-s*.2):.1+.8*step(0,3.5,s)};
 /** Ground the Meghna has taken at this stop: pass the plots whose state is river. Each becomes an inlet open to the river. */
 export function setBites(list) { bites = list.map(({ x, z }) => { let best = [1, 0], d = 1e9; for (let a = 0; a < 32; a++) for (let r = 10; r < 120; r += 4) { const c = Math.cos(a / 32 * 6.283), s = Math.sin(a / 32 * 6.283); if (waterKind(x + c * r, z + s * r) === 3) { if (r < d) { d = r; best = [c, s]; } break; } } return { x, z, ex: x + best[0] * (d + 14), ez: z + best[1] * (d + 14) }; }); }
-const bite = (x, z) => { let m = -99; for (const b of bites) { const vx = b.ex - b.x, vz = b.ez - b.z, t = Math.min(1, Math.max(0, ((x - b.x) * vx + (z - b.z) * vz) / (vx * vx + vz * vz))); m = Math.max(m, 11 + t * 13 + (noise(x * .09, z * .09) - .5) * 9 - Math.hypot(x - b.x - vx * t, z - b.z - vz * t)); } return m; };
+const bite = (x, z) => { let m = -99; for (const b of bites) { if(Math.abs(x-b.x)>180||Math.abs(z-b.z)>180) continue; const vx = b.ex - b.x, vz = b.ez - b.z, t = Math.min(1, Math.max(0, ((x - b.x) * vx + (z - b.z) * vz) / (vx * vx + vz * vz))); m = Math.max(m, 11 + t * 13 + (noise(x * .09, z * .09) - .5) * 9 - Math.hypot(x - b.x - vx * t, z - b.z - vz * t)); } return m; };
 /** Metres into the water, negative on land. */ export const wet = (x, z) => { const d = (w(x, z) - 128) / 2; return bites.length ? Math.max(d, bite(x, z)) : d; };
 /** Metres into a road, negative beside it. */ export const road = (x, z) => (q(x, z) - 128) / 2;
 /** How built up it is today, 0 to 1. */ export const dens = (x, z) => k(x, z) / 255;

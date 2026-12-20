@@ -14,6 +14,7 @@ export function titleScreen(last:Run|null,safe:boolean){
  <div class="col g8 menuList">
  ${last?button('resume',icon('play')+' Resume · '+ERAS[last.era].year,'mustard'):''}
  ${button('new',(!last?icon('play'):'')+' New run',last?'ink':'mustard')}
+ ${button('past','Past runs & saves')}
  </div>
  ${safe?'':'<p class="must">Storage unavailable. This run cannot be saved.</p>'}
  <p class="mut">Sonargaon, Bangladesh<br><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data from OpenStreetMap contributors</a></p>
