@@ -12,7 +12,9 @@ export const crowdNames=(era:number)=>people[era]
 export const vehicles=['bullock_cart','bullock_cart','horse_cart','rickshaw','easy_bike','glide_pod']
 const delta=(a:number,b:number)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
 export const readyToKnot=(p:Walker)=>p.cut>=0&&dist(p,p.pins[p.cut])<THREAD.driveOffM+THREAD.gapM
+import {freshBid} from './auction'
 export class Life{
+ bid=freshBid()
  actors:Actor[]=[]
  menders:Mender[]=[]
  drops:(XY&{item?:Item})[]=[]

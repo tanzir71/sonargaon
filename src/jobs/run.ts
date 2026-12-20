@@ -5,7 +5,7 @@ import { askFor, booksAfter, motifsAt, papersMissing, rentOf, townAt, worthAt, n
 import { CAUSES, DUES, duesAt, ERAS, FUTURE, GOODS, HOME, LAND, LOOM, MEMORY, SCORE, START, STIR, TRADE } from '../tuning.js';
 
 export const newRun = ({ seed, who = 'f', loom = 42 }:{seed:string,who?:string,loom?:number}) => ({
-  seed, who, era: START.era, siteId: loom, loom, throws: 0, clocks: ERAS.map(() => 0), seenAt: ERAS.map(() => 0), open: ERAS.flatMap((e, i) => (e.opens === 0 ? [i] : [])), purse: START.purse.slice(),
+  seed, who, told:[] as number[], era: START.era, siteId: loom, loom, throws: 0, clocks: ERAS.map(() => 0), seenAt: ERAS.map(() => 0), open: ERAS.flatMap((e, i) => (e.opens === 0 ? [i] : [])), purse: START.purse.slice(),
   deeds: [] as Deed[], causes: [] as Cause[], chests: [] as {plot:number,era:number,goods:string[]}[], cart: [] as Item[], sold: {} as Record<string,number>, motifs: [] as string[], parts: { spool: 0, cart: 0, wax: 0, bell: 0 }, spoolM: START.spoolM, stir: 0, lives: START.lives, dues: { n: 0, paid: 0, inThrows: DUES.every },
   jobIndex: 0, reroll: 0, score: 0, streak: 1, bestStreak: 1, aboard: { witnesses: 0, people: 0 }, recent: { types: [] as string[], sites: [] as number[], areas: [] as string[], eras: [] as number[] }, job: null as Job|null, stage: 0, stageProgress: 0, jobClockS: 0,
   dayS: 0, food: 1, thread: null as Walker|null,   // written by the game at each save. thread: the way walked today, as [x, z] pairs, and where it is cut

@@ -1,5 +1,6 @@
 import './ui/menu.css'
 import {titleScreen,newScreen,button,card} from './ui/screens'
+import {freshBid,handleAuction,stage,auction,oath,story,stories} from './sim/auction'
 import {plotCard,buildCard,book,cloth,office,causes,changes,town} from './ui/land'
 import {MOTIFS,CAUSES} from './tuning'
 import {askFor} from './jobs/timeline'
@@ -31,6 +32,14 @@ let view:View,world:Street,mode='loading',selected=2
 let run=newRun({seed:newSeed()})
 let p=start(),life:Life,seed='',who='f',playing=false,warning=0
 const saves=makeSaves()
+function narrative(){
+ const n=story(run)
+ if(n<0)return
+ run.told??=[];run.told.push(n)
+ const note=el('notice');clearTimeout(warning)
+ note.className='row g8 p-paper';note.innerHTML=`<img class="px" src="img/f_munshi.png" alt="Munshi"><span>${stories[n]}</span>${button('dismiss','×')}`
+ warning=window.setTimeout(()=>tell(''),4800)
+}
 let targetId=-1,previewKind='',compareYear=0,rideTime=0,rideEnd=()=>{},rideCards:string[]=[]
 let compareQueue=Promise.resolve()
 function focusPlot(){
@@ -73,8 +82,9 @@ function jobs(){
  const id=nearby()
  if(id<0)return tell('Find work at the loom or a marked place')
  run.siteId=id
- offers=offersFor(places(),run).filter(j=>['carry','rounds','guide','paper'].includes(j.type))
+ offers=offersFor(places(),run).filter(j=>['carry','rounds','guide','paper','reclaim'].includes(j.type))
  for(let i=1;offers.length<3&&i<8;i++)offers.push(offersFor(places(),{...run,reroll:run.reroll+i})[0])
+ offers.sort((a,b)=>a.slot-b.slot)
  show('board',board(offers,run))
 }
 function details(){
@@ -108,7 +118,7 @@ function snapshot(){
  if(!playing||run.over)return null
  run.thread=p
  if(!life.menders.some(m=>m.state==='cut'))run.safePose=structuredClone(p)
- Object.assign(run,{street:{drops:life.drops,cargo:life.cargo,menders:life.menders,actors:life.actors,seq:life.seq}})
+ Object.assign(run,{street:{bid:life.bid,drops:life.drops,cargo:life.cargo,menders:life.menders,actors:life.actors,seq:life.seq}})
  return run
 }
 const auto=autosave(saves,snapshot)
@@ -160,18 +170,21 @@ async function enter(){
  view.draw(p,1,0)
 }
 async function jump(stranded=false){
- if(run.job&&!stranded)return tell('Finish the job or leave it before a throw')
+ const next=stage(run)
+ if(run.job&&!stranded&&!(next?.kind==='jump'&&selected===next.p.era))return tell('Finish the job or leave it before a throw')
  const prior=run.era;targetId=-1
  const news=(stranded?act.strand(places(),run):act.jump(places(),run,selected))!
  run.open=[...new Set([...run.open,5])].sort()
  if(run.over)return finish()
- p=start();p.park={...p}
+ if(!stranded&&next?.kind==='jump')act.stageDone(run)
+ p=start();p.park={...p};p.cart=!!run.job
  await enter();save()
  const done=()=>news.dues||news.rent?show('account',account(run,news)):show('play')
  if(prior<selected&&changes(run).length)ride(done);else done()
  if(stranded)tell('Stranded · You wake at the loom without your load')
 }
 function action(key:string){
+ if(key==='dismiss')return tell('')
  if(mode==='loading')return
  if(mode==='ride')return rideEnd()
  if(mode==='compare'){
@@ -241,7 +254,7 @@ function action(key:string){
   if(key==='reroll'){act.reroll(run);return jobs()}
   const i=key.startsWith('take')?+key.slice(4):+key-1
   if(offers[i]){
-   act.accept(run,offers[i]);if(dist(p,p.park)<STREET.cartReach)p.cart=true
+   life.bid=freshBid();act.accept(run,offers[i]);if(dist(p,p.park)<STREET.cartReach)p.cart=true
    save();return show('play')
   }
  }
@@ -263,6 +276,9 @@ function action(key:string){
     return
    }
    if(key==='e'&&(readyToKnot(p)||life.pickup()))return
+   if(key==='f'&&run.aboard.witnesses)return oath(life)
+   if(key==='e'&&life.bid.answer>0){life.bid.answer=0;return tell('Bid answered')}
+   if(key==='e'&&stage(run)?.kind==='jump'&&atLoom(p)&&p.cut<0){selected=stage(run)!.p.era;return loom()}
    if(key==='e'&&run.job)return
    if(key==='e'&&!atLoom(p)){
     const s=places()[nearby()]
@@ -286,6 +302,8 @@ function update(){
  `${strip(life)}<canvas data-act="m" id="map" class="px p-ink" width="96" height="96"></canvas><div class="row g8 p-ink" id="prompt">${nearby()>=0?button('e',here?'E · Loom':'E · '+places()[nearby()].name,'mustard'):''}${nearby()>=0?button("j","J · Work"):""}<span>Space · ${p.cart?"Park":"Cart"} &nbsp; Q · Wind in</span></div>`
  hud.querySelector<HTMLElement>('[data-name="Place sign"]')!.dataset.act='escape'
  document.querySelector<HTMLElement>('[data-hold="do"]')!.textContent=readyToKnot(p)?'Knot':here?'Loom':'Use'
+ const witnesses=run.aboard.witnesses
+ if(witnesses)hud.insertAdjacentHTML('beforeend',`<div class="witness p-ink row g4">${Array.from({length:witnesses},(_,i)=>`<img class="px" style="opacity:${life.bid.rest[i]>.1?.4:1}" alt="Witness" src="img/f_${['merchant','weaver_woman','porter','farmer'][i]}.png">`).join('')}${button('f','F · Swear')}</div>`)
  const m=life.menders.find(m=>m.state==='cut'||m.state==='warn')
  const danger=p.cut>=0?(readyToKnot(p)?'Hold E to knot · '+time(THREAD.knotS-p.knot):'Cut thread · '+Math.ceil(dist(p,p.pins[p.cut]))+' m to gap'):m?'Mender · '+m.state+' · '+Math.ceil(m.time)+' s':run.dayS>DAY.seconds?'Dark · '+time(DAY.seconds+THREAD.graceS-run.dayS)+' to get home':''
  if(danger)hud.insertAdjacentHTML('beforeend',`<div id="warning" class="p-red">${danger}</div>`)
@@ -297,7 +315,13 @@ function update(){
 function tick(dt:number){
  if(mode!=='play')return
  const input=direction();life.update(input,dt)
- work(life,dt,input.do,save)
+ handleAuction(life,dt,()=>{act.fail(run);life.bid=freshBid();tell('The other bidder won');save()})
+ const before=run.deeds.length
+ const news=work(life,dt,input.do,save)
+ view.zoom=auction(run)&&dist(p,stage(run)!)<22?31:0
+ if(run.over)return finish()
+ if(news)return show('account',account(run,news))
+ if(before!==run.deeds.length){void refreshLand();return}
  if(run.dayS>=DAY.seconds+THREAD.graceS){
    if(atLoom(p)&&p.cut<0){loom();return}
    selected=run.era;void jump(true)
@@ -323,7 +347,7 @@ async function boot(){
    view.street.draw(life)
    view.mood(run.dayS>DAY.seconds?'night':run.dayS>300?'dawn':'day')
    view.draw(p,lag*60,dt)
-   if(t>next){update();next=t+200}
+   if(t>next){narrative();update();next=t+200}
   }else if(mode==='compare'||mode==='ride'){
    if(mode==='ride'){
     rideTime+=dt;setSplit(1-rideTime/6)

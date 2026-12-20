@@ -25,7 +25,13 @@ export class StreetArt extends T.Group{
   for(const m of life.menders)if(m.state!=='away')this.addOne('mender',m.x,m.z,m.ry,1.55)
   const {x,z}=p.cart?{x:p.x+2.4*Math.sin(p.ry),z:p.z+2.4*Math.cos(p.ry)}:p.park
   this.addOne(p.ride||'hand_cart',x,z,p.ry,1.3)
-  if(p.load)this.addOne('cargo_crate',x,z,p.ry,1,1.05)
+  const n=life.run.aboard.witnesses+life.run.aboard.people
+  for(let i=0;i<n;i++)this.addOne(['merchant','weaver_woman','porter','farmer'][i],x+(i%2-.5),z+(i<2?-.6:.6),p.ry,1.1,1)
+  const s=life.run.job?.stages[life.run.stage]
+  if(s?.p.gavel&&dist(s,p)<60){
+   for(let i=0;i<10;i++)this.addOne(['merchant','weaver_woman','porter','farmer'][i%4],s.x+Math.cos(i*.58)*12,s.z+Math.sin(i*.58)*12,-Math.PI/2-i*.58,1.55)
+  }
+  if(!n&&p.load)this.addOne('cargo_crate',x,z,p.ry,1,1.05)
   for(const d of life.drops)this.addOne('cargo_crate',d.x,d.z,0)
   for(const m of this.pools.values())if(m)m.instanceMatrix.needsUpdate=true
  }

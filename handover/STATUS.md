@@ -17,3 +17,7 @@ The seeded board, four job types, day and food meters, tea at the loom, six purs
 ## 4 · Buy land and compare the town across six years
 
 Added plot signs, borders, sale and build cards, previews, survey papers, rent, motifs, the book, 2071, and a sliding then-and-now view. The ride uses a six-second woven reveal with up to four ripple cards instead of per-lot growth. Other years load on selection. Next is the family ledger.
+
+## 5 · Bring witnesses and reclaim family plots at auction
+
+The ledger now offers reclamations, overnight stops, witnesses, oaths, a gavel timer and rival bids. Munshi lines appear as dismissible notices while play continues. The auction crowd stands in a ring. Next are trade, chests and the Meghna.

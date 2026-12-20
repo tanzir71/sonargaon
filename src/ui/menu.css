@@ -34,3 +34,4 @@ article button:disabled{opacity:.65}
 .compare .seam{cursor:ew-resize;pointer-events:auto;touch-action:none}
 .caption{padding:6px 12px;z-index:2}
 #where{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);padding:3px 8px}
+.witness{position:absolute;top:96px;left:50%;transform:translateX(-50%)}.witness img{max-height:42px}progress{accent-color:var(--teal)}
