@@ -22,14 +22,14 @@ export class Town extends T.Group{
  constructor(public run:State,public season='cool',public sale:number[]=[]){super()}
  async stream(x:number,z:number,view:number,ratio:number){
   const cx=Math.round(x/size),cz=Math.round(z/size)
-  const radius=Math.min(190,Math.ceil(view/10)*10*(ratio+1.74)*.354+15)
+  const radius=Math.min(190,Math.ceil(view/10)*10*(ratio+1.74)*.354+4)
   const key=[Math.round(x/6),Math.round(z/6),radius].join(',')
   if(key===this.focus)return
   this.focus=key
   const visible:Promise<void>[]=[]
   const near=(i:number,j:number,extra=0)=>Math.max(Math.abs(x-i),Math.abs(z-j))<=64+radius+extra
   for(const tile of this.cache.values())tile.root.visible=near(tile.x,tile.z)
-  for(const extra of [0,38]){
+  for(const extra of [0,26]){
     for(let i=cx-2;i<=cx+2;i++)for(let j=cz-2;j<=cz+2;j++){
       const X=i*size,Z=j*size,k=i+','+j
       if(!near(X,Z,extra))continue

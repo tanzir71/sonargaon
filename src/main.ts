@@ -1,5 +1,8 @@
 import './ui/menu.css'
 import {titleScreen,newScreen,button,card} from './ui/screens'
+import {plotCard,buildCard,book,cloth,office,causes,changes,town} from './ui/land'
+import {MOTIFS,CAUSES} from './tuning'
+import {askFor} from './jobs/timeline'
 import {board,strip,account,past,share,result,download} from './ui/board'
 import {jobText,stageText} from './jobs/text.en'
 import {short} from './jobs/money'
@@ -28,6 +31,37 @@ let view:View,world:Street,mode='loading',selected=2
 let run=newRun({seed:newSeed()})
 let p=start(),life:Life,seed='',who='f',playing=false,warning=0
 const saves=makeSaves()
+let targetId=-1,previewKind='',compareYear=0,rideTime=0,rideEnd=()=>{},rideCards:string[]=[]
+let compareQueue=Promise.resolve()
+function focusPlot(){
+ const id=nearby()
+ if(id>=0&&places()[id].kind==='plot')show('plot',plotCard(run,id))
+}
+async function refreshLand(){
+ save();world=new Street(run);life.world=world
+ show('loading','The town is changing…')
+ await view.enter(run,p,run.who);show('play')
+}
+function setSplit(x:number){
+ view.split=Math.min(.98,Math.max(.02,x))
+ const seam=document.querySelector<HTMLElement>('.seam')
+ if(seam)seam.style.left=view.split*100+'%'
+}
+function compare(){
+ view.wide=true;compareYear=run.era;view.split=.5
+ show('compare',`<div class="seam">${band(innerHeight,{tall:true,at:run.era})}</div>
+ <div class="p-ink row g12 caption"><span>Untouched</span><span id="cy" class="must t-title">${ERAS[run.era].year}</span><span>Your town</span><span class="desktop">A / D · slide &nbsp; 1–6 · year</span>${button('release','Back')}</div>`)
+ const bar=document.querySelector<HTMLElement>('.seam')!
+ bar.onpointerdown=e=>bar.setPointerCapture(e.pointerId)
+ bar.onpointermove=e=>{if(bar.hasPointerCapture(e.pointerId))setSplit(e.clientX/innerWidth)}
+ setSplit(.5)
+}
+function ride(done:()=>void){
+ rideEnd=()=>{view.wide=false;view.split=0;done()}
+ rideTime=0;view.wide=true;rideCards=changes(run)
+ show('ride',`<div class="seam">${band(innerHeight,{tall:true,at:run.era})}</div><div class="p-ink caption col g8"><span class="t-big">${ERAS[run.era].year}</span><span id="ripple"></span>${button('skip','Skip')}</div>`)
+ setSplit(.98)
+}
 let offers:Job[]=[],row:ReturnType<typeof summary>
 function nearby(){
  let best=13,id=-1
@@ -64,7 +98,7 @@ function importFile(){
  f.click()
 }
 function openChart(){
- const target=run.job?.stages[run.stage]
+ const target=run.job?.stages[run.stage]||places()[targetId]
  show('chart',card('Sonargaon · North up',`<canvas class="px" id="bigmap" width="608" height="476"></canvas>
  <p>White · You &nbsp; Gold · Loom, thread and destination &nbsp; Indigo · Stops</p>${button('play','Back')}`))
  chart(el('bigmap') as HTMLCanvasElement,p,target,true)
@@ -91,7 +125,7 @@ function pause(){
 }
 async function begin(resume=false){
  run=resume?saves.loadRun()!:newRun({seed:(el('seed') as HTMLInputElement).value.trim()||seed,who})
- run.open=run.open.filter(i=>i===2||i===4)
+ run.open=[...new Set([...run.open,5])].sort()
  p=run.thread||start()
  if(resume&&run.safePose&&'street' in run&&(run.street as Life).menders.some(m=>m.state==='cut')){
   p=run.safePose;(run.street as Life).menders=[]
@@ -114,7 +148,7 @@ function loom(){
  <img src="./img/e${i}.jpg" alt=""><span class="row sp t-head">${e.year}${lock?icon('lock'):run.era===i?' •':''}</span>
  <span class="t-body">${e.title}</span><span class="t-body">${lock?'Locked':short(run.purse[i])+' '+e.coin}</span></button>`
  }).join('')}</div>
- <div class="row actions g16">${button('throw',icon('loom')+' '+(selected===run.era?'Stay the night':'Throw to '+ERAS[selected].year),'mustard')}${button('play','Step outside')}${button('j','Work')}${button('account','Account')}${button('tea','Tea')}</div></footer>`)
+ <div class="row actions g16">${button('throw',icon('loom')+' '+(selected===run.era?'Stay the night':'Throw to '+ERAS[selected].year),'mustard')}${button('play','Step outside')}${button('j','Work')}${button('b','Land book')}${button('tea','Tea')}</div></footer>`)
 }
 async function enter(){
  show('loading','<span class="t-head">Weaving '+ERAS[run.era].year+'…</span>')
@@ -127,17 +161,66 @@ async function enter(){
 }
 async function jump(stranded=false){
  if(run.job&&!stranded)return tell('Finish the job or leave it before a throw')
+ const prior=run.era;targetId=-1
  const news=(stranded?act.strand(places(),run):act.jump(places(),run,selected))!
- run.open=run.open.filter(i=>i===2||i===4)
+ run.open=[...new Set([...run.open,5])].sort()
  if(run.over)return finish()
  p=start();p.park={...p}
  await enter();save()
- if(news.dues||news.rent)show('account',account(run,news));else show('play')
+ const done=()=>news.dues||news.rent?show('account',account(run,news)):show('play')
+ if(prior<selected&&changes(run).length)ride(done);else done()
  if(stranded)tell('Stranded · You wake at the loom without your load')
 }
 function action(key:string){
  if(mode==='loading')return
+ if(mode==='ride')return rideEnd()
+ if(mode==='compare'){
+  if(key==='a'||key==='d')setSplit(view.split+(key==='a'?-.04:.04))
+  if(+key>=1&&+key<=6){
+   compareYear=+key-1;el('cy').textContent=String(ERAS[compareYear].year)
+   const era=compareYear
+   compareQueue=compareQueue.then(async()=>{if(mode==='compare'&&era===compareYear)await view.enter({...run,era},p,run.who)})
+  }
+  if(key==='release'||key==='escape'){
+   view.split=0;view.wide=false;show('loading','Returning…')
+   compareQueue=compareQueue.then(async()=>{if(view.town.run!==run)await view.enter(run,p,run.who);show('play')})
+  }
+  return
+ }
+ if(key==='tab'&&mode==='play')return compare()
+ if(mode==='preview')view.hidePreview()
+ if(key==='b'&&playing)return mode==='book'?show('play'):show('book',book(run))
+ if(key==='cloth')return show('cloth',cloth(run))
+ if(key.startsWith('track')){targetId=+key.slice(5);return show('play')}
  if(key==='title')return title()
+ if(key==='e'&&['build','preview'].includes(mode))return focusPlot()
+ if(mode==='plot'||mode==='build'||mode==='preview'){
+  const id=nearby()
+  if(key==='buy'&&act.buy(places(),run,id))return void refreshLand().then(focusPlot)
+  if(key==='build')return show('build',buildCard(run,id))
+  if(key==='sell')return show('plot',card('Sell '+places()[id].name+'?',button('sold','Confirm sale','red')+button('play','Cancel')))
+  if(key==='sold'){act.sell(places(),run,id);return void refreshLand()}
+  if(key.startsWith('see')){
+   previewKind=key.slice(3)
+   const cost=act.buildCost(run,previewKind)
+   show('loading','Placing the model…')
+   return void view.display(causes[previewKind],id).then(()=>{
+    view.draw(p,1,0)
+    show('preview',card(CAUSES[previewKind].name,`<div class="row g8">${button('confirm','Build · '+short(cost)+' '+ERAS[run.era].coin,'mustard',cost>run.purse[run.era])}${button('build','Change')}${button('play','Back')}</div>`))
+   })
+  }
+  if(key==='confirm'){
+   const n=run.motifs.length
+   if(act.build(places(),run,id,previewKind)){
+    if(run.motifs.length>n)tell('Motif · '+MOTIFS[run.motifs[n].split(':')[0]].name)
+    return void refreshLand()
+   }
+  }
+ }
+ if(key.startsWith('paper')&&mode==='office'){
+  if(act.paper(places(),run,+key.slice(5)))save()
+  return show('office',office(run))
+ }
  if(key==='past')return show('past',past(saves.runs()))
  if(key==='export')return download(new Blob([saves.exportAll()],{type:'text/plain'}),'tana-poren.txt')
  if(key==='import')return importFile()
@@ -181,6 +264,12 @@ function action(key:string){
    }
    if(key==='e'&&(readyToKnot(p)||life.pickup()))return
    if(key==='e'&&run.job)return
+   if(key==='e'&&!atLoom(p)){
+    const s=places()[nearby()]
+    if(s?.kind==='plot')return focusPlot()
+    if(s?.kind==='kachari')return show('office',office(run))
+    if(s&&s.kind!=='mosque')return show('stop',card(s.name,button('j','Work','mustard')+button('tea','Tea')+button('play','Back')))
+   }
    if(key==='e'&&p.cut>=0&&atLoom(p))return tell('Mend the thread first')
  }
 
@@ -194,14 +283,16 @@ const time=(s:number)=>Math.floor(Math.max(0,s)/60)+':'+String(Math.floor(Math.m
 function update(){
  const e=ERAS[run.era],here=atLoom(p)
  hud.innerHTML=place(e.year,'Panam Lane',time(DAY.seconds-run.dayS)+' daylight')+score(run.score,run.streak.toFixed(1),[short(run.purse[run.era]),e.coin])+helm({meters:[1-p.length/run.spoolM,1-run.dayS/DAY.seconds,run.food],v:Math.floor(run.spoolM-p.length),stir:Math.floor(run.stir),note:here?'At the loom':'Loom '+Math.round(p.length)+' m back'})+
- `${strip(life)}<canvas data-act="m" id="map" class="px p-ink" width="96" height="96"></canvas><div class="row g8 p-ink" id="prompt">${here?button('e','E  ·  Loom','mustard'):''}${nearby()>=0?button("j","J · Work"):""}<span>Space · ${p.cart?"Park":"Cart"} &nbsp; Q · Wind in</span></div>`
+ `${strip(life)}<canvas data-act="m" id="map" class="px p-ink" width="96" height="96"></canvas><div class="row g8 p-ink" id="prompt">${nearby()>=0?button('e',here?'E · Loom':'E · '+places()[nearby()].name,'mustard'):''}${nearby()>=0?button("j","J · Work"):""}<span>Space · ${p.cart?"Park":"Cart"} &nbsp; Q · Wind in</span></div>`
  hud.querySelector<HTMLElement>('[data-name="Place sign"]')!.dataset.act='escape'
  document.querySelector<HTMLElement>('[data-hold="do"]')!.textContent=readyToKnot(p)?'Knot':here?'Loom':'Use'
  const m=life.menders.find(m=>m.state==='cut'||m.state==='warn')
  const danger=p.cut>=0?(readyToKnot(p)?'Hold E to knot · '+time(THREAD.knotS-p.knot):'Cut thread · '+Math.ceil(dist(p,p.pins[p.cut]))+' m to gap'):m?'Mender · '+m.state+' · '+Math.ceil(m.time)+' s':run.dayS>DAY.seconds?'Dark · '+time(DAY.seconds+THREAD.graceS-run.dayS)+' to get home':''
  if(danger)hud.insertAdjacentHTML('beforeend',`<div id="warning" class="p-red">${danger}</div>`)
- hud.querySelector<HTMLElement>('[data-name="Purse"]')!.dataset.act='account'
- chart(el('map') as HTMLCanvasElement,p,run.job?.stages[run.stage])
+ hud.querySelector<HTMLElement>('[data-name="Purse"]')!.dataset.act='b'
+ const target=run.job?.stages[run.stage]||places()[targetId]
+ if(!run.job&&target)hud.insertAdjacentHTML('beforeend',`<button id="where" class="p-ink" data-act="track-1">${places()[targetId].name} · ${Math.round(dist(p,target)*2)} m ×</button>`)
+ chart(el('map') as HTMLCanvasElement,p,target)
 }
 function tick(dt:number){
  if(mode!=='play')return
@@ -218,6 +309,9 @@ async function boot(){
  await Promise.all([loadTown('./world/'),catalog(),document.fonts.load('700 20px "Anek Bangla"')])
  view=new View()
  title();listen(action)
+ let signTimer=0
+ hud.addEventListener('pointerdown',e=>{if((e.target as Element).closest('[data-name="Place sign"]'))signTimer=window.setTimeout(()=>action('tab'),350)})
+ addEventListener('pointerup',()=>{clearTimeout(signTimer);if(mode==='compare'&&signTimer)action('release');signTimer=0})
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play')pause()})
  const clock=new T.Timer();clock.connect(document);let lag=0,next=0
  function frame(t:number){
@@ -230,6 +324,13 @@ async function boot(){
    view.mood(run.dayS>DAY.seconds?'night':run.dayS>300?'dawn':'day')
    view.draw(p,lag*60,dt)
    if(t>next){update();next=t+200}
+  }else if(mode==='compare'||mode==='ride'){
+   if(mode==='ride'){
+    rideTime+=dt;setSplit(1-rideTime/6)
+    el('ripple').textContent=rideCards[Math.min(rideCards.length-1,Math.floor(rideCards.length*rideTime/6))]
+    if(rideTime>=6)rideEnd()
+   }
+   view.draw(p,1,dt)
   }
   requestAnimationFrame(frame)
  }

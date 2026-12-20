@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {MOOD,U,C} from './look.js'
+import {townAt,askFor,untouched} from '../jobs/timeline'
+import {places} from '../world/map'
 import {model,pose} from './models'
 import {ground} from '../world/world.js'
 import {Town} from './town'
@@ -16,6 +18,39 @@ export class View{
  sky=new T.HemisphereLight()
  thread=new Thread()
  town!:Town
+ before?:Town
+ preview?:T.Group
+ split=0
+ wide=false
+ zoom=0
+ async display(name:string,id:number){
+  this.hidePreview()
+  const s=places()[id],m=(await model(name)).clone()
+  m.position.set(s.x,ground(s.x,s.z),s.z);m.rotation.y=s.ry
+  this.scene.add(m);this.preview=m
+  for(const tile of this.town.cache.values())tile.root.traverse(o=>{
+   if(o instanceof T.InstancedMesh){
+    const matrix=new T.Matrix4()
+    for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix)
+     if(Math.hypot(matrix.elements[12]-s.x,matrix.elements[14]-s.z)<7){
+       o.userData.old??=[];o.userData.old.push([i,matrix.clone()])
+       o.setMatrixAt(i,matrix.makeScale(0,0,0));o.instanceMatrix.needsUpdate=true
+     }
+    }
+   }
+  })
+ }
+ hidePreview(){
+  if(!this.preview)return
+  this.preview.removeFromParent();this.preview=undefined
+  for(const tile of this.town.cache.values())tile.root.traverse(o=>{
+   if(o instanceof T.InstancedMesh&&o.userData.old){
+    for(const [i,m] of o.userData.old)o.setMatrixAt(i,m)
+    o.instanceMatrix.needsUpdate=true;delete o.userData.old
+   }
+  })
+ }
+
  hero!:T.Group
  height=40
  constructor(){
@@ -39,15 +74,20 @@ export class View{
  }
  async enter(run:State,p:Walker,who='f'){
    if(this.town){this.town.clearTiles();this.town.removeFromParent();this.hero.removeFromParent()}
-   this.town=new Town(run)
+   this.before?.clearTiles();this.before?.removeFromParent()
+   const sale=townAt(places(),run,run.era).filter(q=>askFor(run,run.era,q)).map(q=>q.id)
+   this.town=new Town(run,'cool',sale)
+   this.before=run.deeds.length||run.causes.some(c=>c.era<=run.era)?new Town(untouched(run)):undefined
+   if(this.before){this.before.visible=false;this.scene.add(this.before)}
    this.hero=await model('hero_'+who);this.hero.scale.setScalar(1.55)
    this.scene.add(this.town,this.hero)
    await this.town.stream(p.x,p.z,this.height,innerWidth/innerHeight)
+   this.before?.stream(p.x,p.z,80,innerWidth/innerHeight)
  }
  draw(p:Walker,f:number,dt:number){
    const x=T.MathUtils.lerp(p.prev.x,p.x,f),z=T.MathUtils.lerp(p.prev.z,p.z,f),k=innerWidth/innerHeight
-   const view=this.height=T.MathUtils.damp(this.height,p.cart?52:40,8,dt)
-   this.town.stream(x,z,view,k)
+   const view=this.height=T.MathUtils.damp(this.height,this.wide?80:this.zoom||(p.cart?52:40),8,dt)
+   this.town.stream(x,z,view,k);this.before?.stream(x,z,80,k)
    const c=this.camera
    Object.assign(c,{left:-view*k/2,right:view*k/2,top:view/2,bottom:-view/2})
    c.position.set(x+185,185,z+185);c.lookAt(x,0,z);c.updateProjectionMatrix()
@@ -57,6 +97,13 @@ export class View{
    this.hero.position.set(x,ground(x,z),z);this.hero.rotation.y=p.ry
    pose(this.hero,Math.sin(p.stride)*Math.min(p.speed*.3,1))
    this.thread.draw(p,Math.min(1,view/46))
-   this.renderer.render(this.scene,c)
+   if(this.split&&this.before?.children.length){
+    const r=this.renderer,w=Math.round(this.split*innerWidth)
+    r.setScissorTest(true);r.setScissor(0,0,w,innerHeight)
+    this.before.visible=true;this.town.visible=false
+    r.render(this.scene,c)
+    this.before.visible=false;this.town.visible=true
+    r.setScissor(w,0,innerWidth-w,innerHeight);r.render(this.scene,c);r.setScissorTest(false)
+   }else this.renderer.render(this.scene,c)
  }
 }

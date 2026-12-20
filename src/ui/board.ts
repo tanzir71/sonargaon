@@ -22,14 +22,14 @@ export function strip(life:Life){
  const {run:r,p}=life,j=r.job
  if(!j)return ''
  const s=j.stages[r.stage],distM=dist(s,p)
- const arrow=Math.atan2(s.x-p.x+s.z-p.z,s.z-p.z-s.x)
+ const arrow=Math.atan2(s.x-p.x-s.z+p.z,-s.x+p.x-s.z+p.z)
  const hint=life.drops.length?'Recover the load · E':s.kind==='jump'?'E at the loom':!p.cart?'Space · Take cart':here(life)?(s.kind==='board'?'Hold E · ':'Stop · ')+Math.floor(r.stageProgress)+' s':Math.round(distM*2)+' m'
  const clock=j.timeLimitS?' · '+(r.jobClockS>j.timeLimitS?'Late':Math.ceil(j.timeLimitS-r.jobClockS)+' s'):''
  return `<button data-act="job" id="strip" class="p-paper row g8"><span class="t-head teal" style="transform:rotate(${arrow}rad)">↑</span><span class="col"><span class="t-title">${stageText(j,r.stage)}</span><span class="mutp">${hint}${clock}</span></span></button>`
 }
 export function account(r:Run,news?:News){
  const home=townAt(places(),r,HOME)
- return card('The munshi’s account',`<p>Throw ${r.throws} · ${r.lives} marks left on the door</p>
+ return card('The munshi’s account',`<p>Throw ${r.throws} · ${3-r.lives} of 3 red marks on the door</p>
  ${news?`<p>Rent collected · ${short(news.rent)} ${ERAS[r.era].coin} in ${ERAS[r.era].year}</p>${news.dues?`<p class="${news.dues.paid?'teal':'red'}">${news.dues.paid?'Paid':'Missed'} ${short(news.dues.amount)} taka</p>`:''}${news.opened.map(i=>`<p>${ERAS[i].year} is open</p>`).join('')}`:''}
  ${ERAS.map((e,i)=>`<div class="row sp"><span>${e.year} · ${e.title}</span><span>${short(r.purse[i])} ${e.coin}</span></div>`).join('')}
  <p>Rent at home · ${short(home.reduce((n,p)=>n+rentOf(p),0))} taka per season</p>

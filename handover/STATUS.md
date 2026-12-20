@@ -13,3 +13,7 @@ Added a title, seeds and characters, cart inertia, loose loads, street traffic, 
 ## 3 · Earn wages in local coins and pay the house dues
 
 The seeded board, four job types, day and food meters, tea at the loom, six purses, account, chart, end of run, best runs, share card, export and import are live. Interaction extends to 12 m at buildings because their collision radius can exceed the reference target. The loom has the first tea stall. Next are deeds, papers and the changing town.
+
+## 4 · Buy land and compare the town across six years
+
+Added plot signs, borders, sale and build cards, previews, survey papers, rent, motifs, the book, 2071, and a sliding then-and-now view. The ride uses a six-second woven reveal with up to four ripple cards instead of per-lot growth. Other years load on selection. Next is the family ledger.

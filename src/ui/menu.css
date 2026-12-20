@@ -22,3 +22,15 @@ article button:disabled{opacity:.65}
 #bigmap{max-width:100%;max-height:52vh;width:auto;object-fit:contain;align-self:center}
 @media(max-width:980px){#strip{top:auto;bottom:12px;max-width:44%}#strip .t-title{font:18.667px/20px 'Jersey 10'}}
 @media(max-width:610px){#strip{bottom:166px;max-width:94%;width:max-content}}
+
+.buildgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:6px}
+.buildgrid button{flex-wrap:nowrap}
+.buildgrid button:disabled{color:var(--muted-paper);opacity:.6}
+#menu.preview,#menu.plot{align-items:flex-start;justify-content:center;background:none;padding-left:16px}
+#menu.preview{justify-content:end;align-items:center;padding:0 0 40px}
+#menu.preview article{width:auto}
+#menu.compare,#menu.ride{background:none;justify-content:flex-end;padding-bottom:40px}
+.seam{position:absolute;top:0;translate:-50%;pointer-events:none}
+.compare .seam{cursor:ew-resize;pointer-events:auto;touch-action:none}
+.caption{padding:6px 12px;z-index:2}
+#where{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);padding:3px 8px}

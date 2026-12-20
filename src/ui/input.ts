@@ -12,9 +12,10 @@ export function listen(action:(key:string)=>void){
  if(e.ctrlKey||e.metaKey||e.altKey)return
  const key=e.key.toLowerCase()
  if([' ','arrowdown','arrowup','arrowleft','arrowright','enter'].includes(key))e.preventDefault()
- held.add(key);if(!e.repeat)action(key)
+ if(key==='tab'&&document.body.matches('.play,.compare'))e.preventDefault()
+ held.add(key);if(!e.repeat||key==='a'||key==='d')action(key)
  })
- addEventListener('keyup',e=>held.delete(e.key.toLowerCase()))
+ addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());if(e.key==='Tab')action('release')})
  addEventListener('blur',clear)
  document.addEventListener('click',e=>{const a=(e.target as Element).closest<HTMLElement>('[data-act]');if(a?.dataset.act)action(a.dataset.act)})
  document.addEventListener('pointerdown',e=>{
