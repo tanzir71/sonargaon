@@ -98,3 +98,5 @@ export const MEMORY = { types: 2, sites: 6, areas: 3 };
 export const SCORE = { perMinute: 70, heatBonus: 0.22, perPerson: 50, plot: 400, motif: 1000, dues: 500, near: [40, 100], streakCap: 3, streakJob: 0.1, streakNear: 0.01, failPenalty: 0.3 };
 export const PAY = { perKm: 1.1, floor: 0.45, heatBonus: 0.2 };  // in days' pay
 export const SAVE = { key: 'tana-poren', everyS: 20, keepRuns: 50, version: 1 };
+
+export const STREET={brake:.8,accel:1.2,drag:.04,knock:4,walkers:14,traffic:4,omit:125,spawn:90,follow:64,market:14,close:1.5,cartReach:5}
